@@ -1442,7 +1442,6 @@ summary {
 }
 
 .note-navigation {
-  position: relative;
   margin: 0;
   font-size: 13px;
   color: var(--text-secondary);
@@ -1464,15 +1463,15 @@ summary {
 }
 .note-navigation .workspace-nav {
   position: absolute;
-  top: calc(100% + 8px);
+  top: 100%;
   right: 0;
-  min-width: 200px;
-  max-width: min(92vw, 360px);
+  width: auto;
+  max-width: 100%;
   margin: 0;
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  padding: 10px;
+  padding: 10px 12px;
   box-shadow: var(--shadow-md);
   z-index: 30;
 }
