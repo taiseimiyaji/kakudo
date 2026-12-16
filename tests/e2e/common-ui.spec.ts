@@ -27,7 +27,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 640, height: 450 }
         expect(outside).toEqual([]);
         await page.screenshot({ path: testInfo.outputPath(`page-${index}-${viewport.width}.png`), fullPage: true });
       }
-      await page.goto(`/workspaces/default/documents/${document.id}`); await openNotePanels(page);
+      await page.goto(`/workspaces/default/documents/${document.id}`); await openNotePanels(page, "resources");
       await page.getByRole("button", { name: "編集", exact: true }).click();
       await expect(page.getByLabel("ノート名（必須）")).toHaveValue(title);
       if (viewport.width >= 1000) {

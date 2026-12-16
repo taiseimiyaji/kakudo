@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { openMapTool } from "./manual-note-fixture";
 
 test("connect from side handles, edit an existing connection and persist each endpoint", async ({ page, request }) => {
   const { roadmap } = await (await request.post("/api/roadmaps", { data: { title: "接続位置の確認" } })).json();
@@ -27,7 +28,7 @@ test("connect from side handles, edit an existing connection and persist each en
       await expect.poll(edges).toEqual([expect.objectContaining({ id: original.id, sourceSide, targetSide })]);
     }
     await page.reload();
-    await page.getByText("接続一覧 (1)", { exact: true }).click();
+    await openMapTool(page, "connections");
     await page.getByRole("button", { name: "接続位置を変更" }).click();
     await expect(editor.getByLabel("出口の位置")).toHaveValue("left");
     await expect(editor.getByLabel("入口の位置")).toHaveValue("right");
@@ -61,9 +62,10 @@ test("endpoint drafts survive failed writes and cancelled close/navigation witho
     await page.goto(`/workspaces/default/roadmaps/${roadmap.id}`);
     await page.locator(`.react-flow__node[data-id="${a.id}"]`).click();
     await page.getByLabel("学習目標（任意・1行1項目）").fill("保持する目標");
+    await openMapTool(page, "settings");
     await page.getByLabel("マップの説明（任意）").fill("保持する説明");
     await page.getByRole("button", { name: "拡大", exact: true }).click();
-    await page.getByText("接続一覧 (2)", { exact: true }).click();
+    await openMapTool(page, "connections");
     const originalButton = page.locator(".edge-row").filter({ hasText: "A → B" }).getByRole("button", { name: "接続位置を変更" });
     const otherButton = page.locator(".edge-row").filter({ hasText: "B → A" }).getByRole("button", { name: "接続位置を変更" });
     await originalButton.click();

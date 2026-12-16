@@ -25,8 +25,10 @@ for (const width of [1440, 390]) test(`explicit keyboard history resume once, qu
   try {
     const runId = await completed(request, document); const otherId = await completed(request, document, 'COVERAGE');
     await page.goto(`/workspaces/default/documents/${document.id}`);
-    await expect(page.locator('[data-note-panel=review]')).not.toHaveAttribute('open', '');
-    await expect(page.locator('.review-scope')).not.toBeVisible(); expect(await page.evaluate(() => scrollY)).toBe(0);
+    await expect(page.locator('.review-panel > h2')).not.toBeFocused();
+    await expect(page.locator('[data-note-panel=goals]')).toBeHidden();
+    await expect(page.locator('[data-note-panel=resources]')).toBeHidden();
+    expect(await page.evaluate(() => scrollY)).toBe(0);
     await page.goto('/workspaces/default/reviews');
     const link = page.locator(`a[href*="reviewId=${runId}"]`); await link.focus(); await link.press('Enter');
     const panel = page.getByRole('region', { name: 'レビュー', exact: true });

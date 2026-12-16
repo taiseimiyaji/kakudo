@@ -1,4 +1,5 @@
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
+import { openMapSwitcher, openMapTool } from "./manual-note-fixture";
 
 const card = (page: Page, id: string) => page.locator(`.react-flow__node[data-id="${id}"]`);
 const nodeTitle = (page: Page) => page.getByLabel("学習項目名（必須）", { exact: true });
@@ -25,7 +26,7 @@ for (const destination of ["node", "map", "roundtrip", "late-error"] as const) {
     try {
       await page.goto(`/workspaces/default/roadmaps/${roadmap.id}`); await card(page, nodes[0].id).click();
       await newNote(page).fill("遅れて作成されたノート"); await page.getByRole("button", { name: "ノートを作成", exact: true }).click(); await expect.poll(() => held).toBe(true);
-      if (destination === "map") { await page.getByRole("link", { name: other.title, exact: true }).click(); await expect(page.getByLabel("マップ名（必須）", { exact: true })).toHaveValue(other.title); await newMap(page).fill("新しい画面の入力"); }
+      if (destination === "map") { await openMapSwitcher(page); await page.getByRole("link", { name: other.title, exact: true }).click(); await openMapTool(page, "settings"); await expect(page.getByLabel("マップ名（必須）", { exact: true })).toHaveValue(other.title); await openMapTool(page, "new-map"); await newMap(page).fill("新しい画面の入力"); }
       else {
         await card(page, nodes[1].id).click(); await expect(nodeTitle(page)).toHaveValue(nodes[1].title);
         if (destination === "roundtrip") { await card(page, nodes[0].id).click(); await expect(nodeTitle(page)).toHaveValue(nodes[0].title); }
@@ -38,7 +39,7 @@ for (const destination of ["node", "map", "roundtrip", "late-error"] as const) {
       if (destination !== "map") await expect(page.getByRole("button", { name: "ノートを作成", exact: true })).toBeEnabled();
       if (documentId) {
         const saved = await (await request.get(`/api/documents/${documentId}`)).json(); expect(saved.nodes.map((n: { id: string }) => n.id)).toEqual([nodes[0].id]); expect(saved.content).toBe("");
-        if (destination === "map") await page.getByRole("link", { name: roadmap.title, exact: true }).click();
+        if (destination === "map") { await openMapSwitcher(page); await page.getByRole("link", { name: roadmap.title, exact: true }).click(); }
         await card(page, nodes[0].id).click(); await expect(page.locator(".node-documents").getByRole("link", { name: "遅れて作成されたノート", exact: true })).toBeVisible();
       }
     } finally { release(); await page.unrouteAll({ behavior: "wait" }); if (documentId) await request.delete(`/api/documents/${documentId}`); await request.delete(`/api/roadmaps/${roadmap.id}`); await request.delete(`/api/roadmaps/${other.id}`); }

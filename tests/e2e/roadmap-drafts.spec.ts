@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openMapSwitcher, openMapTool, openNodeAdvanced } from "./manual-note-fixture";
 
 const objectives = (page: Page) => page.getByLabel("学習目標（任意・1行1項目）");
 const card = (page: Page, title: string) => page.locator(".learning-card").filter({ hasText: title });
@@ -13,6 +14,8 @@ test("map drafts survive refreshes, failed saves and cancelled departures", asyn
   try {
     await page.goto(`/workspaces/default/roadmaps/${roadmap.id}`);
     await card(page, "First").click();
+    await openNodeAdvanced(page);
+    await openMapTool(page, "settings");
     await objectives(page).fill("人間が定義した目標");
     await page.getByLabel("考えるための問い（任意・1行1項目）").fill("自分で考える問い");
     await page.getByLabel("学習状態").selectOption("LEARNING");
@@ -71,6 +74,8 @@ test("map drafts survive refreshes, failed saves and cancelled departures", asyn
     expect(dialogs).toBe(afterSave);
     await page.goto(`/workspaces/default/roadmaps/${roadmap.id}`);
     await card(page, "First").click();
+    await openNodeAdvanced(page);
+    await openMapTool(page, "settings");
     await expect(objectives(page)).toHaveValue("人間が定義した目標");
     await expect(page.getByLabel("X", { exact: true })).toHaveValue("123");
     await expect(page.getByLabel("学習状態")).toHaveValue("LEARNING");
@@ -87,6 +92,7 @@ test("discard, unchanged saves and deliberate deletion do not leave blockers", a
   try {
     await page.goto(`/workspaces/default/roadmaps/${roadmap.id}`);
     // Separate fixtures spatially so the discard check does not depend on server row order.
+    await openMapTool(page, "add-node");
     await page.getByLabel("新しい学習項目（必須）").fill("Third");
     await page.getByRole("button", { name: "学習項目を追加" }).click();
     await expect(page.getByLabel("学習項目名（必須）", { exact: true })).toHaveValue("Third");
@@ -95,6 +101,7 @@ test("discard, unchanged saves and deliberate deletion do not leave blockers", a
     expect(dialogs).toBe(1);
     await page.getByRole("button", { name: "学習項目を保存" }).click();
     await expect(page.locator(".node-details > form [role=status]")).toHaveText("保存しました");
+    await openMapTool(page, "settings");
     await page.getByRole("button", { name: "マップを保存" }).click();
     await expect(page.locator(".map-toolbar [role=status]")).toHaveText("保存しました");
     await page.getByRole("link", { name: "ホーム", exact: true }).click();
@@ -104,9 +111,11 @@ test("discard, unchanged saves and deliberate deletion do not leave blockers", a
     await card(page, "Third").click();
     await expect(objectives(page)).toHaveValue("");
     await objectives(page).fill("削除する目標");
+    await openNodeAdvanced(page);
     await page.getByRole("button", { name: "学習項目を削除", exact: true }).click();
     await expect(card(page, "Third")).toHaveCount(0);
     expect(dialogs).toBe(2);
+    await openMapTool(page, "settings");
     await page.getByLabel("マップ名（必須）", { exact: true }).fill("削除するマップ");
     await page.getByRole("button", { name: "マップを削除" }).click();
     await expect(page).toHaveURL(/\/roadmaps$/);
@@ -119,8 +128,10 @@ test("map save reports pending and failure, keeps input for retry, and guards ma
   const { roadmap: other } = await (await request.post("/api/roadmaps", { data: { title: "Other destination" } })).json();
   try {
     await page.goto(`/workspaces/default/roadmaps/${roadmap.id}`);
+    await openMapTool(page, "settings");
     await page.getByLabel("マップ名（必須）", { exact: true }).fill("  Changed map  ");
     await page.getByLabel("マップの説明（任意）").fill("保持する説明");
+    await openMapSwitcher(page);
     page.once("dialog", (dialog) => dialog.dismiss());
     await page.getByRole("link", { name: "Other destination", exact: true }).click();
     await expect(page.getByLabel("マップ名（必須）", { exact: true })).toHaveValue("  Changed map  ");
@@ -149,11 +160,14 @@ test("map save reports pending and failure, keeps input for retry, and guards ma
     await expect(page.getByLabel("マップ名（必須）", { exact: true })).toHaveValue("Changed map");
     let dialogs = 0;
     page.on("dialog", async (dialog) => { dialogs++; await dialog.accept(); });
+    await openMapSwitcher(page);
     await page.getByRole("link", { name: "Other destination", exact: true }).click();
+    await openMapTool(page, "settings");
     await expect(page.getByLabel("マップ名（必須）", { exact: true })).toHaveValue("Other destination");
     expect(dialogs).toBe(0);
     await page.getByLabel("マップの説明（任意）").fill("破棄する説明");
     await page.goBack();
+    await openMapTool(page, "settings");
     await expect(page.getByLabel("マップ名（必須）", { exact: true })).toHaveValue("Changed map");
     expect(dialogs).toBe(1);
   } finally {

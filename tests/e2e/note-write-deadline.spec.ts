@@ -60,7 +60,7 @@ for (const operation of ['save', 'quote'] as const)
             quotePosts++; const response = await route.fetch(); expect(response.status()).toBe(save ? 200 : 201); if (operation === 'save' && puts > 1 || operation === 'quote' && save)
             return route.fulfill({ response }); held = true; await gate; await route.fulfill({ response }).catch(() => { }); });
         try {
-            await page.goto(`/workspaces/default/documents/${note.id}`); await openNotePanels(page);
+            await page.goto(`/workspaces/default/documents/${note.id}`); await openNotePanels(page, 'goals');
             await page.getByRole('button', { name: '編集', exact: true }).click();
             const editor = page.getByRole('textbox', { name: 'Markdown本文' });
             await editor.click();

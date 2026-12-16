@@ -71,10 +71,10 @@ test("an old fetch response cannot change the same resource row in another docum
     else await route.fulfill({ json: { status: "AVAILABLE" } });
   });
   try {
-    await page.goto(`/workspaces/default/documents/${first.id}`); await openNotePanels(page);
+    await page.goto(`/workspaces/default/documents/${first.id}`); await openNotePanels(page, "resources");
     const row = page.getByRole("region", { name: "参考資料", exact: true }).getByRole("listitem").filter({ hasText: "両ノートの資料" });
     await row.getByRole("button", { name: "取得を確認" }).click(); await expect.poll(() => attempts).toBe(1);
-    await page.goto(`/workspaces/default/documents/${second.id}`); await openNotePanels(page);
+    await page.goto(`/workspaces/default/documents/${second.id}`); await openNotePanels(page, "resources");
     await expect(row.getByRole("button", { name: "取得を確認" })).toBeEnabled();
     await row.getByRole("button", { name: "取得を確認" }).click(); await expect.poll(() => attempts).toBe(2);
     await expect(row.getByText("資料を取得できました。内容の正確性を判定する操作ではありません。")).toBeVisible();

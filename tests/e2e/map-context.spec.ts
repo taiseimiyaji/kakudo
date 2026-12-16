@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openMapSwitcher, openMapTool, openNodeAdvanced } from "./manual-note-fixture";
 
 const viewport = (page: Page) => page.locator(".react-flow__viewport").evaluate((element) => (element as HTMLElement).style.transform);
 const idle = (page: Page) => expect(page.locator(".map-layout")).toHaveAttribute("aria-busy", "false");
@@ -35,8 +36,11 @@ test("large map retains viewport, selection, drafts and scroll across edits and 
     const view = await viewport(page);
     const node = nodes[8];
     await page.locator(`.react-flow__node[data-id="${node.id}"]`).click();
+    await openNodeAdvanced(page);
+    await openMapTool(page, "settings");
     await page.getByLabel("学習目標（任意・1行1項目）").fill("編集中の目標を保持する");
     await page.getByLabel("マップの説明（任意）").fill("編集中のマップ説明");
+    await openMapTool(page, "connections");
     await page.locator(".node-details").evaluate((element) => { element.scrollTop = 120; });
     const scroll = await page.locator(".node-details").evaluate((element) => element.scrollTop);
     expect(scroll).toBeGreaterThan(0);
@@ -47,7 +51,7 @@ test("large map retains viewport, selection, drafts and scroll across edits and 
       await page.getByRole("combobox", { name: "接続元", exact: true }).selectOption(node.id);
       await page.getByRole("combobox", { name: "接続先", exact: true }).selectOption(nodes[9 + i].id);
       await page.getByRole("button", { name: "接続を追加", exact: true }).click();
-      await expect(page.locator("summary")).toHaveText(`接続一覧 (${i + 1})`);
+      await expect(page.locator(".edge-list-details > summary")).toHaveText(`接続一覧 (${i + 1})`);
       await expect.poll(() => viewport(page)).toBe(view);
       await expect(page.locator(`.react-flow__node[data-id="${node.id}"]`)).toHaveClass(/selected/);
       await expect(page.getByLabel("学習目標（任意・1行1項目）")).toHaveValue("編集中の目標を保持する");
@@ -63,6 +67,7 @@ test("large map retains viewport, selection, drafts and scroll across edits and 
     await expect.poll(() => viewport(page)).toBe(view);
     await expect(page.getByLabel("学習目標（任意・1行1項目）")).toHaveValue("編集中の目標を保持する");
     await expect.poll(() => page.locator(".node-details").evaluate((element) => element.scrollTop)).toBe(scroll);
+    await page.locator('[aria-label="マップ設定"]').getByRole("button", { name: "閉じる", exact: true }).click();
 
     await page.getByLabel("登録済み資料").selectOption({ label: "RFC 6749" });
     await page.getByRole("button", { name: "資料を関連付け", exact: true }).click();
@@ -124,6 +129,7 @@ test("large map retains viewport, selection, drafts and scroll across edits and 
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     }
     await page.setViewportSize({ width: 1440, height: 1000 });
+    await openMapSwitcher(page);
     await page.getByRole("link", { name: other.title, exact: true }).click();
     await expect(page.locator(".learning-card")).toHaveCount(1);
     await expect(page.locator(".learning-card")).toBeInViewport();

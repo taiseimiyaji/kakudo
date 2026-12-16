@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
+import { openMapTool, openNodeAdvanced } from "./manual-note-fixture";
 
 const card = (page: Page, id: string) => page.locator(`.react-flow__node[data-id="${id}"]`);
 async function focus(item: Locator) { await expect(item).toBeVisible(); await item.focus(); await expect(item).toBeFocused(); }
@@ -16,6 +17,7 @@ for (const width of [1280, 390]) {
     try {
       await page.goto(`/workspaces/default/roadmaps/${roadmap.id}`); const item = card(page, node.id); await focus(item); await item.press("Enter");
       await expect(title(page)).toHaveValue(node.title); await expect(item).toHaveClass(/selected/);
+      await openNodeAdvanced(page); await focus(item);
       let x = 0; let y = 0;
       for (const [key, dx, dy] of [["ArrowRight", 5, 0], ["ArrowDown", 0, 5], ["Shift+ArrowLeft", -20, 0], ["ArrowUp", 0, -5]] as const) {
         await item.press(key); x += dx; y += dy;
@@ -37,10 +39,11 @@ test("keyboard selection and Escape use one existing guard for node, resource an
   let dialogs = 0; let accept = false; page.on("dialog", async (d) => { dialogs++; if (accept) await d.accept(); else await d.dismiss(); });
   try {
     await page.goto(`/workspaces/default/roadmaps/${roadmap.id}`); await focus(card(page, nodes[0].id)); await card(page, nodes[0].id).press("Enter");
+    await openMapTool(page, "settings");
     await page.getByLabel("学習目標（任意・1行1項目）").fill("人間の未保存目標"); await page.getByLabel("資料URL（必須）").fill("https://example.com/keyboard-draft"); await page.getByLabel("マップの説明（任意）").fill("保持するマップ説明");
     await focus(card(page, nodes[1].id)); await card(page, nodes[1].id).press("Enter"); expect(dialogs).toBe(1); await expect(title(page)).toHaveValue(nodes[0].title);
     await focus(card(page, nodes[0].id)); await card(page, nodes[0].id).press("Escape"); expect(dialogs).toBe(2); await expect(page.getByLabel("資料URL（必須）")).toHaveValue("https://example.com/keyboard-draft");
-    await page.getByText("接続一覧 (1)", { exact: true }).click(); await page.getByRole("button", { name: "接続位置を変更", exact: true }).click(); await page.getByLabel("入口の位置").selectOption("left");
+    await openMapTool(page, "connections"); await page.getByRole("button", { name: "接続位置を変更", exact: true }).click(); await page.getByLabel("入口の位置").selectOption("left");
     await focus(card(page, nodes[0].id)); await card(page, nodes[0].id).press("Escape"); expect(dialogs).toBe(3); await expect(page.getByLabel("入口の位置")).toHaveValue("left"); await expect(page.getByLabel("学習目標（任意・1行1項目）")).toHaveValue("人間の未保存目標");
     accept = true; await card(page, nodes[0].id).press("Escape"); expect(dialogs).toBe(4); await expect(title(page)).toHaveCount(0); await expect(page.getByRole("form", { name: "接続位置の編集" })).toHaveCount(0);
     await focus(card(page, nodes[1].id)); await card(page, nodes[1].id).press("Enter"); expect(dialogs).toBe(4); await expect(title(page)).toHaveValue(nodes[1].title); await expect(page.getByLabel("資料URL（必須）")).toHaveValue(""); await expect(page.getByLabel("マップの説明（任意）")).toHaveValue("保持するマップ説明");
@@ -58,6 +61,7 @@ test("arrow save blocks further movement while pending, rolls back failure and r
   });
   try {
     await page.goto(`/workspaces/default/roadmaps/${roadmap.id}`); const item = card(page, node.id); await focus(item); await item.press("Enter");
+    await openNodeAdvanced(page); await openMapTool(page, "settings");
     await page.getByLabel("学習目標（任意・1行1項目）").fill("保持する人間の目標"); await page.getByLabel("マップの説明（任意）").fill("保持する説明"); await page.getByLabel("X", { exact: true }).fill("900");
     await focus(item); const view = await viewport(page); await item.press("ArrowRight"); await expect(page.locator(".map-layout")).toHaveAttribute("aria-busy", "true"); const moved = await position(page, node.id);
     await item.press("ArrowRight"); expect(patches).toBe(1); expect(await position(page, node.id)).toBe(moved); release(); await expect(page.getByRole("alert")).not.toContainText("private-stack"); await idle(page); await expect.poll(() => position(page, node.id)).toBe("translate(0px, 0px)");
@@ -72,7 +76,7 @@ test("pointer drag also uses the completed-position save once and retains map/no
   const { node } = await (await request.post("/api/nodes", { data: { roadmapId: roadmap.id, title: "ドラッグする項目" } })).json();
   let patches = 0; page.on("request", (r) => { if (r.method() === "PATCH" && r.url().includes(`/api/nodes/${node.id}?`)) patches++; });
   try {
-    await page.goto(`/workspaces/default/roadmaps/${roadmap.id}`); const item = card(page, node.id); await item.click(); await page.getByLabel("学習目標（任意・1行1項目）").fill("保持する目標"); await page.getByLabel("マップの説明（任意）").fill("保持する説明");
+    await page.goto(`/workspaces/default/roadmaps/${roadmap.id}`); const item = card(page, node.id); await item.click(); await openMapTool(page, "settings"); await page.getByLabel("学習目標（任意・1行1項目）").fill("保持する目標"); await page.getByLabel("マップの説明（任意）").fill("保持する説明");
     const box = (await item.boundingBox())!; const before = await position(page, node.id); const view = await viewport(page);
     await page.mouse.move(box.x + box.width / 2, box.y + 20); await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 + 45, box.y + 60, { steps: 10 }); await page.mouse.up();
     await expect.poll(() => patches).toBe(1); await idle(page); expect(await position(page, node.id)).not.toBe(before); await expect(page.getByLabel("学習目標（任意・1行1項目）")).toHaveValue("保持する目標"); await expect(page.getByLabel("マップの説明（任意）")).toHaveValue("保持する説明"); expect(await viewport(page)).toBe(view);

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { selectNoteTab } from './manual-note-fixture';
 
 for (const phase of ['initial', 'refresh'] as const) for (const scope of ['linked', 'available', 'unencodable-id'] as const)
   test(`${phase} malformed ${scope} list preserves drafts and known resources until explicit retry`, async ({ page, request }, info) => {
@@ -31,7 +32,7 @@ for (const phase of ['initial', 'refresh'] as const) for (const scope of ['linke
       const disclosure = page.locator('[data-note-panel=resources]');
       const panel = disclosure.getByRole('region', { name: '参考資料', exact: true });
       if (phase === 'refresh') {
-        await disclosure.locator(':scope > summary').click();
+        await selectNoteTab(page, 'resources');
         await expect(panel.getByRole('listitem').filter({ hasText: known.title })).toBeVisible();
         await expect(panel.getByLabel('登録済み資料')).toBeEnabled();
         fault = true;
@@ -42,18 +43,18 @@ for (const phase of ['initial', 'refresh'] as const) for (const scope of ['linke
         const stored = await (await request.get(`/api/documents/${document.id}/resources`)).json();
         for (const resource of stored.resources) if (!ownedResources.includes(resource.id)) ownedResources.push(resource.id);
         await panel.getByLabel('資料名（任意）').fill('人間がまだ登録しない資料名');
-        await disclosure.locator(':scope > summary').click();
+        await selectNoteTab(page, 'review');
       }
       await editor.press('ControlOrMeta+End'); await editor.pressSequentially(draft);
       await page.getByLabel('ノート名（必須）').fill('人間の未保存の名前');
       if (phase === 'initial') {
-        await disclosure.locator(':scope > summary').click();
+        await selectNoteTab(page, 'resources');
         await panel.getByLabel('資料名（任意）').fill('人間がまだ登録しない資料名');
-        await disclosure.locator(':scope > summary').click();
+        await selectNoteTab(page, 'review');
       }
       await expect.poll(() => held).toBe(true); release();
       await expect(disclosure.getByText('資料を読み込めませんでした。接続を確認して再試行してください。', { exact: true })).toHaveCount(1);
-      await disclosure.locator(':scope > summary').click();
+      await selectNoteTab(page, 'resources');
       await expect(panel.getByText('資料を読み込めませんでした。接続を確認して再試行してください。', { exact: true })).toBeVisible();
       await expect(panel).not.toContainText('must not reach UI');
       await expect(panel).not.toContainText('登録された資料はありません。');

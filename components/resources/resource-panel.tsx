@@ -1,7 +1,7 @@
 import { label } from "../../client/labels";
 import { useEffect, useRef, useState } from "react";
 import { request, UnknownMutationOutcome } from "../../client/api";
-import type { Resource, ResourceTarget } from "../../shared/resource";
+import { resourceTypes, type Resource, type ResourceTarget } from "../../shared/resource";
 import { Feedback } from "../common/feedback";
 import { ResourceForm } from "./resource-form";
 import { checkResourceRegistration, registerResource } from "../../client/resource-registration";
@@ -22,6 +22,8 @@ function ScopedResourcePanel({ workspaceId, target, refresh = 0, onChange, showH
   const hasKnownList = useRef(false);
   const [version, setVersion] = useState(0);
   const [selected, setSelected] = useState("");
+  const [typeFilter, setTypeFilter] = useState<string>("ALL");
+  const [query, setQuery] = useState("");
   const [linkBusy, setLinkBusy] = useState(false);
   const [formProtected, setFormProtected] = useState(false);
   const protectedDraft = formProtected || !!selected || linkBusy;
@@ -57,15 +59,40 @@ function ScopedResourcePanel({ workspaceId, target, refresh = 0, onChange, showH
     setLoad("ready"); setRefreshFailed(false); setVersion((v) => v + 1);
     onChange?.();
   };
-  return <section className="resource-panel" aria-label="参考資料">{showHeading && <h2>参考資料</h2>}
+  const trimmedQuery = query.trim().toLowerCase();
+  const visibleItems = target
+    ? items
+    : items.filter((item) => {
+        if (typeFilter !== "ALL" && item.type !== typeFilter) return false;
+        if (trimmedQuery && !(item.title || "").toLowerCase().includes(trimmedQuery) && !item.url.toLowerCase().includes(trimmedQuery)) return false;
+        return true;
+      });
+  const listContent = <>
+    {!target && load === "ready" && items.length > 0 && (
+      <div className="filter-bar">
+        <div className="filter-pills" role="group" aria-label="資料の種類で絞り込み">
+          <button type="button" className={`filter-pill${typeFilter === "ALL" ? " is-active" : ""}`} aria-pressed={typeFilter === "ALL"} onClick={() => setTypeFilter("ALL")}>すべて ({items.length})</button>
+          {resourceTypes.filter((t) => items.some((i) => i.type === t)).map((t) => (
+            <button key={t} type="button" className={`filter-pill${typeFilter === t ? " is-active" : ""}`} aria-pressed={typeFilter === t} onClick={() => setTypeFilter(t)}>{label(t)}</button>
+          ))}
+        </div>
+        <input className="collection-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="タイトル・URLで検索…" aria-label="資料を検索" />
+      </div>
+    )}
     {load === "loading" && <Feedback>資料を読み込んでいます…</Feedback>}
     {(load === "failed" || refreshFailed) && <><Feedback error>資料を読み込めませんでした。接続を確認して再試行してください。</Feedback><button className="secondary" onClick={retry}>資料を再読み込み</button></>}
     {load === "ready" && <>
-      <ul>{items.map((item) => <ResourceRow key={item.id} item={item} suffix={suffix} unlinkPath={target ? `${path}/${encodeURIComponent(item.id)}${suffix}` : undefined} onUnlink={() => { setItems((current) => current.filter((r) => r.id !== item.id)); setRefreshFailed(false); setVersion((v) => v + 1); setLinkMessage({ text: `「${item.title || item.url}」の関連を外しました。資料は登録済み一覧に残っています。`, error: false }); onChange?.(); }} />)}</ul>
+      <ul className="resource-list">{visibleItems.map((item) => <ResourceRow key={item.id} item={item} suffix={suffix} unlinkPath={target ? `${path}/${encodeURIComponent(item.id)}${suffix}` : undefined} onUnlink={() => { setItems((current) => current.filter((r) => r.id !== item.id)); setRefreshFailed(false); setVersion((v) => v + 1); setLinkMessage({ text: `「${item.title || item.url}」の関連を外しました。資料は登録済み一覧に残っています。`, error: false }); onChange?.(); }} />)}</ul>
       {!items.length && !refreshFailed && <p className="muted">登録された資料はありません。</p>}
+      {items.length > 0 && !visibleItems.length && <p className="muted">条件に一致する資料はありません。</p>}
     </>}
-    <ResourceForm scope={target?.kind ?? "workspace"} onDraftProtectionChange={setFormProtected} onSave={async (input) => { const resource = await registerResource(path + suffix, workspaceId, input); added(resource); }} onCheck={(input) => checkResourceRegistration(path + suffix, workspaceId, input)} onConfirmed={(resource) => added(resource)} />
-    {target && <form aria-busy={linkBusy} onSubmit={(event) => {
+  </>;
+  const formContent = <>
+    <div className="resource-form-card">
+      <h3>新しい資料を登録</h3>
+      <ResourceForm scope={target?.kind ?? "workspace"} onDraftProtectionChange={setFormProtected} onSave={async (input) => { const resource = await registerResource(path + suffix, workspaceId, input); added(resource); }} onCheck={(input) => checkResourceRegistration(path + suffix, workspaceId, input)} onConfirmed={(resource) => added(resource)} />
+    </div>
+    {target && <form className="resource-link-form" aria-busy={linkBusy} onSubmit={(event) => {
       event.preventDefault(); if (linkPending.current || !selected || load !== "ready") return;
       linkPending.current = true; setLinkBusy(true); setLinkMessage({ text: "", error: false });
       const name = all.find((r) => r.id === selected)?.title || all.find((r) => r.id === selected)?.url || "資料";
@@ -79,6 +106,10 @@ function ScopedResourcePanel({ workspaceId, target, refresh = 0, onChange, showH
       {linkMessage.text && <Feedback error={linkMessage.error}>{linkMessage.text}</Feedback>}
       <button disabled={linkBusy || load !== "ready" || !selected}>{linkBusy ? "関連付け中…" : "資料を関連付け"}</button>
     </form>}
+  </>;
+  return <section className={`resource-panel${target ? "" : " resource-workspace-layout"}`} aria-label="参考資料">
+    {showHeading && <h2>参考資料</h2>}
+    {target ? <>{listContent}{formContent}</> : <><div className="resource-collection-main">{listContent}</div><aside className="resource-collection-side">{formContent}</aside></>}
   </section>;
 }
 function ResourceRow({ item, suffix, unlinkPath, onUnlink }: { item: Resource; suffix: string; unlinkPath?: string; onUnlink: () => void }) {
@@ -106,10 +137,22 @@ function ResourceRow({ item, suffix, unlinkPath, onUnlink }: { item: Resource; s
       setMessage({ text: action === "fetch" ? error instanceof UnknownMutationOutcome ? "資料の取得結果を確認できませんでした。処理が完了した可能性があります。接続を確認し、必要なら再試行してください。" : "資料を取得できませんでした（UNAVAILABLE）。内容が間違っているという意味ではありません。接続や公開状況を確認し、再試行してください。" : "関連を外せませんでした。接続を確認して再試行してください。", error: true });
     } finally { if (timer) clearTimeout(timer); if (fetchController.current === controller) fetchController.current = null; pending.current = false; setBusy(null); }
   }
-  return <li aria-busy={!!busy}>
-    <a href={item.url} target="_blank" rel="noreferrer">{item.title || item.url}</a> <small>{label(item.type)}</small>
-    <button className="secondary" disabled={!!busy} onClick={() => void operate("fetch")}>{busy === "fetch" ? "取得確認中…" : "取得を確認"}</button>
-    {unlinkPath && <button className="secondary" disabled={!!busy} onClick={() => void operate("unlink")}>{busy === "unlink" ? "解除中…" : "関連を外す"}</button>}
+  let domain = "";
+  try { domain = new URL(item.url).hostname; } catch { domain = ""; }
+  return <li className="resource-item" aria-busy={!!busy}>
+    <div className="resource-item-header">
+      <div className="resource-item-title">
+        <a href={item.url} target="_blank" rel="noreferrer">{item.title || item.url}</a>
+        <div className="resource-item-meta">
+          <small className="resource-type-pill">{label(item.type)}</small>
+          {domain && <span className="resource-domain">{domain}</span>}
+        </div>
+      </div>
+      <div className="resource-item-actions">
+        <button className="secondary" disabled={!!busy} onClick={() => void operate("fetch")}>{busy === "fetch" ? "取得確認中…" : "取得を確認"}</button>
+        {unlinkPath && <button className="secondary" disabled={!!busy} onClick={() => void operate("unlink")}>{busy === "unlink" ? "解除中…" : "関連を外す"}</button>}
+      </div>
+    </div>
     {busy && <Feedback>{busy === "fetch" ? "この資料の取得を確認しています…" : "この資料の関連を外しています…"}</Feedback>}
     {message.text && <Feedback error={message.error}>{message.text}</Feedback>}
   </li>;

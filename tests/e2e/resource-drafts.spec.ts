@@ -1,4 +1,4 @@
-import { openNotePanels } from "./manual-note-fixture";
+import { openMapSwitcher, openMapTool, openNotePanels } from "./manual-note-fixture";
 import { test, expect, type Page } from "@playwright/test";
 
 const urlField = (page: Page) => page.getByLabel("資料URL（必須）", { exact: true });
@@ -54,13 +54,16 @@ test("node resource inputs survive cancelled node/map selection and refreshes in
   let release!: () => void; const gate = new Promise<void>((resolve) => { release = resolve; });
   try {
     await page.goto(`/workspaces/default/roadmaps/${roadmap.id}`); await card(page, nodes[0].id).click();
+    await openMapTool(page, "add-node");
     await page.getByLabel("新しい学習項目（必須）").fill("追加した項目");
     await page.route("**/api/nodes?*", async (route) => { if (route.request().method() !== "POST") return route.continue(); const response = await route.fetch(); await gate; await route.fulfill({ response }); });
     await page.getByRole("button", { name: "学習項目を追加", exact: true }).click(); await expect(page.locator(".map-layout")).toHaveAttribute("aria-busy", "true");
     await input(page, "https://example.com/node-reading"); release(); await expect(page.locator(".learning-card")).toHaveCount(3); await expect(page.locator(".map-layout")).toHaveAttribute("aria-busy", "false");
     await expect(page.getByLabel("学習項目名（必須）", { exact: true })).toHaveValue(nodes[0].title);
     await card(page, nodes[1].id).click(); expect(dialogs).toBe(1); await expect(urlField(page)).toHaveValue("https://example.com/node-reading");
+    await openMapSwitcher(page);
     await page.getByRole("link", { name: other.title, exact: true }).click(); expect(dialogs).toBe(2); await expect(urlField(page)).toHaveValue("https://example.com/node-reading");
+    await openMapTool(page, "settings");
     await page.getByLabel("学習目標（任意・1行1項目）").fill("人間の未保存目標"); await page.getByLabel("マップの説明（任意）").fill("人間の未保存説明");
     await home(page).click(); expect(dialogs).toBe(3); await expect(urlField(page)).toHaveValue("https://example.com/node-reading");
     await page.getByRole("button", { name: "学習項目を保存", exact: true }).click(); await expect(page.locator(".node-details > form [role=status]")).toHaveText("保存しました");
@@ -91,7 +94,7 @@ test("document autosave and manual save never clear the separate resource draft 
   const { document } = await (await request.post("/api/documents", { data: { title: "ノートと参考資料", content: "自分で書いた本文。" } })).json();
   let dialogs = 0; page.on("dialog", async (dialog) => { dialogs++; await dialog.dismiss(); });
   try {
-    await page.goto(`/workspaces/default/documents/${document.id}`); await openNotePanels(page); await page.getByRole("button", { name: "編集", exact: true }).click();
+    await page.goto(`/workspaces/default/documents/${document.id}`); await openNotePanels(page, "resources"); await page.getByRole("button", { name: "編集", exact: true }).click();
     await input(page, "https://example.com/note-source");
     const editor = page.getByRole("textbox", { name: "Markdown本文" }); await editor.click(); await editor.press("ControlOrMeta+End"); await editor.pressSequentially(" 自分で考えた追記。");
     await expect(page.locator(".save-state")).toHaveText("保存済み"); await expect.poll(async () => (await (await request.get(`/api/documents/${document.id}`)).json()).content).toContain("自分で考えた追記");

@@ -1,4 +1,4 @@
-import { openNotePanels } from "./manual-note-fixture";
+import { openNotePanels, selectNoteTab } from "./manual-note-fixture";
 import { test as base, expect, type Page, type APIRequestContext } from '@playwright/test';
 
 const content = 'Cookieを使うのでSession認証は安全である。認証と認可について人間が自分の言葉で書く。';
@@ -12,7 +12,7 @@ async function completed(request: APIRequestContext, note: Fixture, type = 'FULL
 }
 async function frozen(page: Page) { await page.clock.install(); await page.clock.pauseAt(new Date()); }
 async function edit(page: Page) { await page.getByRole('button', { name: '編集', exact: true }).click(); }
-async function laterDraft(page: Page) { const editor = page.getByRole('textbox', { name: 'Markdown本文' }); await editor.click(); await editor.press('ControlOrMeta+End'); await editor.pressSequentially(' 後で人間が書いた未保存の考察。'); await page.getByLabel('ノート名（必須）').fill('後で人間が考えた名前'); await page.getByLabel('資料URL（必須）').fill('https://example.com/retained-review-read-draft'); return editor; }
+async function laterDraft(page: Page) { const editor = page.getByRole('textbox', { name: 'Markdown本文' }); await editor.click(); await editor.press('ControlOrMeta+End'); await editor.pressSequentially(' 後で人間が書いた未保存の考察。'); await page.getByLabel('ノート名（必須）').fill('後で人間が考えた名前'); await selectNoteTab(page, 'resources'); await page.getByLabel('資料URL（必須）').fill('https://example.com/retained-review-read-draft'); await selectNoteTab(page, 'review'); return editor; }
 
 for (const kind of ['history', 'detail'] as const) for (const recovery of ['automatic', 'manual'] as const) test(`${kind} stalled read recovers by ${recovery} GET without recreating a review or changing drafts`, async ({ page, request, note }) => {
   await frozen(page); const runId = await completed(request, note); let release!: () => void; const gate = new Promise<void>(resolve => { release = resolve; }); let reads = 0; let held = false; let posts = 0; page.on('request', req => { if (req.method() === 'POST' && req.url().includes(`/documents/${note.id}/reviews`)) posts++; });
@@ -25,7 +25,7 @@ for (const kind of ['history', 'detail'] as const) for (const recovery of ['auto
     const editor = await laterDraft(page);
     if (recovery === 'manual') await retry.click();
     await expect(page.getByLabel('レビューの状態')).toContainText('完了'); await expect(review.getByRole('alert')).toHaveCount(0); expect(reads).toBe(2); release(); await page.unrouteAll({ behavior: 'wait' });
-    await expect(editor).toContainText('後で人間が書いた未保存の考察。'); await expect(page.getByLabel('ノート名（必須）')).toHaveValue('後で人間が考えた名前'); await expect(page.getByLabel('資料URL（必須）')).toHaveValue('https://example.com/retained-review-read-draft'); await expect(page.getByText('未保存の変更', { exact: true })).toBeVisible(); const saved = await (await request.get(`/api/documents/${note.id}`)).json(); expect(saved.content).toBe(content); expect(saved.document.title).toBe(note.title); expect(posts).toBe(0);
+    await expect(editor).toContainText('後で人間が書いた未保存の考察。'); await expect(page.getByLabel('ノート名（必須）')).toHaveValue('後で人間が考えた名前'); await selectNoteTab(page, 'resources'); await expect(page.getByLabel('資料URL（必須）')).toHaveValue('https://example.com/retained-review-read-draft'); await selectNoteTab(page, 'review'); await expect(page.getByText('未保存の変更', { exact: true })).toBeVisible(); const saved = await (await request.get(`/api/documents/${note.id}`)).json(); expect(saved.content).toBe(content); expect(saved.document.title).toBe(note.title); expect(posts).toBe(0);
   } finally { release(); await page.unrouteAll({ behavior: 'wait' }); }
 });
 

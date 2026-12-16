@@ -48,8 +48,11 @@ export function MarkdownEditor({ initialContent, focusOnMount = false, onChange,
     keyboardReturn.current?.cancel();
     const remembered = position.current;
     position.current = null;
-    view.focus();
-    if (remembered) { view.scrollDOM.scrollTop = remembered.editorY; window.scrollTo({ top: remembered.pageY, behavior: "instant" }); }
+    if (remembered) {
+      view.contentDOM.focus({ preventScroll: true });
+      view.scrollDOM.scrollTop = remembered.editorY;
+      window.scrollTo({ top: remembered.pageY, behavior: "instant" });
+    } else view.focus();
   }, restoreFocusAt({ offset, viewportY }) {
     const view = viewRef.current;
     if (!view) return;
@@ -58,7 +61,7 @@ export function MarkdownEditor({ initialContent, focusOnMount = false, onChange,
       const remembered = position.current;
       position.current = null;
       keyboardReturn.current?.cancel();
-      view.focus();
+      view.contentDOM.focus({ preventScroll: true });
       view.scrollDOM.scrollTop = remembered.editorY;
       window.scrollTo({ top: remembered.pageY, behavior: "instant" });
       return;
