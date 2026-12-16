@@ -1,5 +1,6 @@
 import { WorkspaceHeader } from "../../components/navigation/workspace-nav";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { QuickNoteCreate } from "../../components/editor/quick-note-create";
+import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { workspaceResponseSchema } from "../../shared/workspace";
@@ -17,6 +18,7 @@ type Overview = {
   documents: DocumentMetadata[];
   resources: Resource[];
   reviews: ReviewSummary[];
+  failedSections: string[];
 };
 
 type State = { status: "loading" | "missing" | "error" } | { status: "ready"; data: Overview };
@@ -27,12 +29,13 @@ function formatShortDate(iso: string) {
 
 export default function WorkspacePage() {
   const { workspaceId = "default" } = useParams({ strict: false });
-  const navigate = useNavigate();
+  return <WorkspaceOverview key={workspaceId} workspaceId={workspaceId} />;
+}
+
+function WorkspaceOverview({ workspaceId }: { workspaceId: string }) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [creatingNote, setCreatingNote] = useState(false);
-  const [noteTitle, setNoteTitle] = useState("");
-  const [noteBusy, setNoteBusy] = useState(false);
-  const [noteError, setNoteError] = useState("");
+  const [reloadVersion, setReloadVersion] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -43,47 +46,36 @@ export default function WorkspacePage() {
         if (response.status === 404) { setState({ status: "missing" }); return; }
         if (!response.ok) throw new Error("Workspace unavailable");
         const { workspace } = workspaceResponseSchema.parse(await response.json());
-        const [mapsRes, docsRes, resRes, revRes] = await Promise.all([
-          request(`/roadmaps${q}`, "GET", undefined, { signal: controller.signal }).catch(() => ({ roadmaps: [] })),
-          request(`/documents${q}`, "GET", undefined, { signal: controller.signal }).catch(() => ({ documents: [] })),
-          request(`/resources${q}`, "GET", undefined, { signal: controller.signal }).catch(() => ({ resources: [] })),
-          request<{ reviews: ReviewSummary[] }>(`/reviews${q}`, "GET", undefined, { signal: controller.signal }).catch(() => ({ reviews: [] })),
+        const failedSections: string[] = [];
+        const [mapsResult, docsResult, resResult, revResult] = await Promise.allSettled([
+          request(`/roadmaps${q}`, "GET", undefined, { signal: controller.signal }).then((payload) => z.object({ roadmaps: z.array(roadmapSchema) }).parse(payload).roadmaps),
+          request(`/documents${q}`, "GET", undefined, { signal: controller.signal }).then((payload) => z.object({ documents: z.array(documentSchema) }).parse(payload).documents),
+          request(`/resources${q}`, "GET", undefined, { signal: controller.signal }).then((payload) => z.object({ resources: z.array(resourceSchema) }).parse(payload).resources),
+          request<{ reviews: ReviewSummary[] }>(`/reviews${q}`, "GET", undefined, { signal: controller.signal }).then((payload) => {
+            if (!Array.isArray(payload?.reviews)) throw new Error("Invalid reviews payload");
+            return payload.reviews;
+          }),
         ]);
         if (controller.signal.aborted) return;
-        const roadmaps = z.object({ roadmaps: z.array(roadmapSchema) }).catch({ roadmaps: [] }).parse(mapsRes).roadmaps;
-        const documents = z.object({ documents: z.array(documentSchema) }).catch({ documents: [] }).parse(docsRes).documents;
-        const resources = z.object({ resources: z.array(resourceSchema) }).catch({ resources: [] }).parse(resRes).resources;
-        const reviews = Array.isArray(revRes?.reviews) ? revRes.reviews : [];
-        setState({ status: "ready", data: { name: workspace.name, roadmaps, documents, resources, reviews } });
+        const roadmaps = mapsResult.status === "fulfilled" ? mapsResult.value : (failedSections.push("学習マップ"), []);
+        const documents = docsResult.status === "fulfilled" ? docsResult.value : (failedSections.push("ノート"), []);
+        const resources = resResult.status === "fulfilled" ? resResult.value : (failedSections.push("参考資料"), []);
+        const reviews = revResult.status === "fulfilled" ? revResult.value : (failedSections.push("レビュー履歴"), []);
+        setState({ status: "ready", data: { name: workspace.name, roadmaps, documents, resources, reviews, failedSections } });
       } catch {
         if (!controller.signal.aborted) setState({ status: "error" });
       }
     }
     void load();
     return () => controller.abort();
-  }, [workspaceId]);
-
-  async function handleCreateNote(event: React.FormEvent) {
-    event.preventDefault();
-    if (noteBusy || !noteTitle.trim()) return;
-    setNoteBusy(true);
-    setNoteError("");
-    try {
-      const payload = await request(`/documents?workspaceId=${encodeURIComponent(workspaceId)}`, "POST", { title: noteTitle.trim(), nodeIds: [] });
-      const { document } = z.object({ document: documentSchema }).parse(payload);
-      await navigate({ to: "/workspaces/$workspaceId/documents/$documentId", params: { workspaceId, documentId: document.id }, search: { focusNewNote: document.id } });
-    } catch (e) {
-      setNoteError(e instanceof Error ? e.message : "ノートを作成できませんでした。");
-      setNoteBusy(false);
-    }
-  }
+  }, [workspaceId, reloadVersion]);
 
   if (state.status !== "ready") {
     const title = state.status === "loading" ? "ワークスペースを読み込んでいます" : state.status === "missing" ? "ワークスペースの準備が必要です" : "ワークスペースに接続できません";
     return <main className="workspace"><div className="page-container page-narrow"><div className="surface-card"><a href="/">← Kakudo</a><h1>{title}</h1>{state.status !== "loading" && <p className="intro">READMEの初期セットアップとデータベースの起動を確認してください。</p>}</div></div></main>;
   }
 
-  const { name, roadmaps, documents, resources, reviews } = state.data;
+  const { name, roadmaps, documents, resources, reviews, failedSections } = state.data;
   const headingTitle = name === "My Knowledge Workspace" ? "ホーム" : name;
 
   return (
@@ -102,25 +94,20 @@ export default function WorkspacePage() {
               </div>
             </div>
             <div className="dashboard-actions">
-              <button type="button" onClick={() => { setCreatingNote((open) => !open); setNoteError(""); }}>+ 新しいノート</button>
+              <button type="button" onClick={() => setCreatingNote((open) => !open)}>+ 新しいノート</button>
               <Link className="secondary-link" to="/workspaces/$workspaceId/roadmaps" params={{ workspaceId }}>学習マップを開く</Link>
             </div>
           </div>
         </section>
 
         <div className="page-container dashboard-content">
-          {creatingNote && (
-            <form className="quick-create-bar" onSubmit={(e) => { void handleCreateNote(e); }}>
-              <label>新しいノート名
-                <input value={noteTitle} onChange={(e) => setNoteTitle(e.target.value)} placeholder="例: OAuth 2.0 と PKCE の整理" required maxLength={200} disabled={noteBusy} autoFocus />
-              </label>
-              <div className="quick-create-actions">
-                <button disabled={noteBusy || !noteTitle.trim()}>{noteBusy ? "作成中…" : "作成して編集"}</button>
-                <button type="button" className="secondary" disabled={noteBusy} onClick={() => setCreatingNote(false)}>閉じる</button>
-              </div>
-              {noteError && <p role="alert" className="error">{noteError}</p>}
-            </form>
+          {failedSections.length > 0 && (
+            <div className="partial-load-notice" role="status">
+              <span>一部のデータ（{failedSections.join("・")}）を読み込めませんでした。</span>
+              <button type="button" className="secondary compact-btn" onClick={() => setReloadVersion((v) => v + 1)}>再読み込み</button>
+            </div>
           )}
+          <QuickNoteCreate workspaceId={workspaceId} open={creatingNote} placeholder="例: OAuth 2.0 と PKCE の整理" onClose={() => setCreatingNote(false)} onCreated={() => setReloadVersion((v) => v + 1)} />
 
           <div className="dashboard-grid">
             <div className="dashboard-main">

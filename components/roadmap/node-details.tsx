@@ -1,6 +1,6 @@
 import { label } from "../../client/labels";
 import { Feedback } from "../common/feedback";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { useFormDraft } from "../../client/hooks/use-form-draft";
 import type { z } from "zod";
 import { nodePatch, nodeStatuses, type LearningNode } from "../../shared/roadmap";
@@ -11,6 +11,8 @@ export function nodeFormValues(node?: LearningNode) {
 export function NodeDetails({ node, busy, draft, onSave, onDelete, onClose, saveBlocked = false, canSave = () => true }: { node: LearningNode; busy: boolean; draft: ReturnType<typeof useFormDraft<ReturnType<typeof nodeFormValues>>>; onSave: (data: z.infer<typeof nodePatch>) => Promise<GraphSaveOutcome>; onDelete: () => Promise<boolean>; onClose?: () => void; saveBlocked?: boolean; canSave?: () => boolean }) {
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
+  const advancedRef = useRef<HTMLDetailsElement>(null);
+  const openAdvanced = () => { if (advancedRef.current) advancedRef.current.open = true; };
   const field = (name: keyof typeof draft.values) => ({ value: draft.values[name], disabled: busy, onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => { draft.change(name, event.target.value); setStatus(""); } });
   const statusText = status === "unknown"
     ? saveBlocked ? "保存結果は不明です。現在の保存済み内容を確認してください。" : "前の保存結果は不明です。次に保存すると新たな保存要求を送ります。"
@@ -42,12 +44,12 @@ export function NodeDetails({ node, busy, draft, onSave, onDelete, onClose, save
     <label>学習項目名（必須）<input name="title" {...field("title")} required maxLength={200} /></label>
     <label>学習状態<select name="status" {...field("status")}>{nodeStatuses.map((s) => <option key={s} value={s}>{label(s)}</option>)}</select></label>
     <label>学習目標（任意・1行1項目）<textarea name="objectives" {...field("objectives")} rows={4} placeholder="1行に1つずつ目標を入力" /></label>
-    <details className="inspector-advanced">
+    <details className="inspector-advanced" ref={advancedRef} onInvalid={openAdvanced}>
       <summary>詳細設定（説明・問い・座標・削除）</summary>
       <div className="inspector-advanced-body">
-        <label>説明（任意）<textarea name="description" {...field("description")} rows={3} maxLength={10000} /></label>
-        <label>考えるための問い（任意・1行1項目）<textarea name="questions" {...field("questions")} rows={3} /></label>
-        <div className="coordinates"><label>X<input name="x" type="number" step="any" min={-100000} max={100000} {...field("x")} required /></label><label>Y<input name="y" type="number" step="any" min={-100000} max={100000} {...field("y")} required /></label></div>
+        <label>説明（任意）<textarea name="description" {...field("description")} rows={3} maxLength={10000} onInvalid={openAdvanced} /></label>
+        <label>考えるための問い（任意・1行1項目）<textarea name="questions" {...field("questions")} rows={3} onInvalid={openAdvanced} /></label>
+        <div className="coordinates"><label>X<input name="x" type="number" step="any" min={-100000} max={100000} {...field("x")} required onInvalid={openAdvanced} /></label><label>Y<input name="y" type="number" step="any" min={-100000} max={100000} {...field("y")} required onInvalid={openAdvanced} /></label></div>
         <button className="danger" type="button" disabled={busy} onClick={() => { if (confirm("この学習項目と接続を削除しますか？")) void onDelete(); }}>学習項目を削除</button>
       </div>
     </details>

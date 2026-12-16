@@ -67,7 +67,6 @@ test("large map retains viewport, selection, drafts and scroll across edits and 
     await expect.poll(() => viewport(page)).toBe(view);
     await expect(page.getByLabel("学習目標（任意・1行1項目）")).toHaveValue("編集中の目標を保持する");
     await expect.poll(() => page.locator(".node-details").evaluate((element) => element.scrollTop)).toBe(scroll);
-    await page.locator('[aria-label="接続の追加と管理"]').getByRole("button", { name: "閉じる", exact: true }).click();
     await page.locator('[aria-label="マップ設定"]').getByRole("button", { name: "閉じる", exact: true }).click();
 
     await page.getByLabel("登録済み資料").selectOption({ label: "RFC 6749" });

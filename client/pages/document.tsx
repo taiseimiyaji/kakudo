@@ -49,8 +49,8 @@ function DocumentRead({ workspaceId, documentId }: { workspaceId: string; docume
     const frame = requestAnimationFrame(() => window.scrollTo(savedScroll.scrollX, savedScroll.scrollY));
     return () => cancelAnimationFrame(frame);
   }, [error, loaded, savedScroll]);
-  if (error) return <main className="workspace"><WorkspaceHeader workspaceId={workspaceId} /><div className="page-container page-narrow"><div className="surface-card"><h1>ノートを開けません</h1><p role="alert" className="error">{error}</p><div className="workspace-actions"><button onClick={() => { setError(""); setVersion((value) => value + 1); }}>ノートを再取得</button><Link className="secondary-link" to="/workspaces/$workspaceId/roadmaps" params={{ workspaceId }}>学習マップへ戻る</Link></div></div></div></main>;
-  if (!loaded) return <main className="workspace"><WorkspaceHeader workspaceId={workspaceId} /><div className="page-container page-narrow"><p role="status" className="status-banner">読み込み中…</p></div></main>;
+  if (error) return <><WorkspaceHeader workspaceId={workspaceId} /><main className="workspace"><div className="page-container page-narrow"><div className="surface-card"><h1>ノートを開けません</h1><p role="alert" className="error">{error}</p><div className="workspace-actions"><button onClick={() => { setError(""); setVersion((value) => value + 1); }}>ノートを再取得</button><Link className="secondary-link" to="/workspaces/$workspaceId/roadmaps" params={{ workspaceId }}>学習マップへ戻る</Link></div></div></div></main></>;
+  if (!loaded) return <><WorkspaceHeader workspaceId={workspaceId} /><main className="workspace"><div className="page-container page-narrow"><p role="status" className="status-banner">読み込み中…</p></div></main></>;
   return <DocumentSession initial={loaded.data} focusOnEntry={creationFocusIntent && loaded.focusAvailable} />;
 }
 function DocumentSession({ initial, focusOnEntry }: { initial: DocumentDetail; focusOnEntry: boolean }) {
@@ -288,7 +288,20 @@ function DocumentSession({ initial, focusOnEntry }: { initial: DocumentDetail; f
 
       <aside className="note-context note-sidebar" aria-label="ノートの補助情報">
         <div className="note-sidebar-card">
-          <div className="note-sidebar-tabs" role="tablist" aria-label="補助パネル切替">
+          <div className="note-sidebar-tabs" role="tablist" aria-label="補助パネル切替" onKeyDown={(event) => {
+            const order = ["review", "goals", "resources"] as const;
+            const current = order.indexOf(sidebarTab);
+            let nextIndex = -1;
+            if (event.key === "ArrowRight") nextIndex = (current + 1) % order.length;
+            else if (event.key === "ArrowLeft") nextIndex = (current + order.length - 1) % order.length;
+            else if (event.key === "Home") nextIndex = 0;
+            else if (event.key === "End") nextIndex = order.length - 1;
+            if (nextIndex === -1) return;
+            event.preventDefault();
+            const nextTab = order[nextIndex];
+            setSidebarTab(nextTab);
+            document.getElementById(`tab-${nextTab}`)?.focus();
+          }}>
             <button type="button" role="tab" id="tab-review" aria-selected={sidebarTab === "review"} aria-controls="panel-review" className={`sidebar-tab${sidebarTab === "review" ? " is-active" : ""}`} onClick={() => setSidebarTab("review")}>
               レビュー{reviewProtected && <span className="tab-dot" title="確認中の操作あり" aria-label="（確認中の操作あり）" />}
             </button>

@@ -30,6 +30,7 @@ function RoadmapSession() {
   const [maps, setMaps] = useState<Roadmap[]>([]);
   const [detail, setDetail] = useState<RoadmapDetail | null>(null);
   const { nodeId } = useSearch({ strict: false });
+  const switcherRef = useRef<HTMLDetailsElement>(null);
   const [activeTool, setActiveTool] = useState<"none" | "add-node" | "connections" | "settings" | "new-map">("none");
   const [selected, setSelected] = useState<string | undefined>(nodeId);
   const [selectedEdge, setSelectedEdge] = useState<string>();
@@ -211,9 +212,15 @@ function RoadmapSession() {
     if (edgeDraft.dirty && !window.confirm("未保存の変更を破棄して移動しますか？")) return false;
     setSelectedEdge(id); return true;
   }
+  function toggleTool(tool: "add-node" | "connections" | "settings" | "new-map") {
+    const next = activeTool === tool ? "none" : tool;
+    setActiveTool(next);
+    if (next !== "settings" && mapStatus === "保存しました") setMapStatus("");
+  }
+  const mapStatusIncomplete = mapStatus !== "" && mapStatus !== "保存しました";
   const showAddNode = activeTool === "add-node" || !!newNodeTitle.trim() || nodeRecovery.blocked;
   const showConnections = activeTool === "connections";
-  const showSettings = activeTool === "settings" || mapDraft.dirty || mapStatus !== "" || (saveRecovery.blocked && saveRecovery.recovery?.attempt.target.kind === "map");
+  const showSettings = activeTool === "settings" || mapDraft.dirty || mapStatusIncomplete || (saveRecovery.blocked && saveRecovery.recovery?.attempt.target.kind === "map");
   const showNewMap = activeTool === "new-map" || mapRecovery.blocked;
   return <>
     <WorkspaceHeader workspaceId={workspaceId} wide title={<h1 className="header-page-title">学習マップ</h1>} />
@@ -226,24 +233,24 @@ function RoadmapSession() {
         <>
           <div className="map-topbar">
             <div className="map-topbar-left">
-              <details className="map-switcher">
+              <details className="map-switcher" ref={switcherRef}>
                 <summary className="map-switcher-trigger">
                   <span className="map-switcher-title">{detail.roadmap.title}</span>
                   <span className="count-badge">{detail.nodes.length}項目</span>
                 </summary>
                 <div className="map-switcher-menu">
                   <nav aria-label="マップ一覧">
-                    {maps.map((map) => <Link key={map.id} to="/workspaces/$workspaceId/roadmaps/$roadmapId" params={{ workspaceId, roadmapId: map.id }} activeOptions={{ includeSearch: false }} activeProps={{ className: "active-map" }} className={map.id === roadmapId ? "active-map" : undefined}>{map.title}</Link>)}
+                    {maps.map((map) => <Link key={map.id} to="/workspaces/$workspaceId/roadmaps/$roadmapId" params={{ workspaceId, roadmapId: map.id }} activeOptions={{ includeSearch: false }} activeProps={{ className: "active-map" }} className={map.id === roadmapId ? "active-map" : undefined} onClick={() => { if (switcherRef.current) switcherRef.current.open = false; }}>{map.title}</Link>)}
                   </nav>
-                  <button type="button" className="secondary compact-btn map-switcher-new" onClick={() => setActiveTool((t) => t === "new-map" ? "none" : "new-map")}>+ 新しいマップを作成</button>
+                  <button type="button" className="secondary compact-btn map-switcher-new" onClick={() => { if (switcherRef.current) switcherRef.current.open = false; toggleTool("new-map"); }}>+ 新しいマップを作成</button>
                 </div>
               </details>
               {detail.roadmap.description && <span className="map-topbar-desc">{detail.roadmap.description}</span>}
             </div>
             <div className="map-topbar-actions">
-              <button type="button" aria-expanded={showAddNode} onClick={() => setActiveTool((t) => t === "add-node" ? "none" : "add-node")}>+ 項目を追加</button>
-              <button type="button" className="secondary" aria-expanded={showConnections} onClick={() => setActiveTool((t) => t === "connections" ? "none" : "connections")}>接続 ({detail.edges.length})</button>
-              <button type="button" className="secondary" aria-expanded={showSettings} onClick={() => setActiveTool((t) => t === "settings" ? "none" : "settings")}>マップ設定</button>
+              <button type="button" aria-expanded={showAddNode} onClick={() => toggleTool("add-node")}>+ 項目を追加</button>
+              <button type="button" className="secondary" aria-expanded={showConnections} onClick={() => toggleTool("connections")}>接続 ({detail.edges.length})</button>
+              <button type="button" className="secondary" aria-expanded={showSettings} onClick={() => toggleTool("settings")}>マップ設定</button>
             </div>
           </div>
 
@@ -267,7 +274,7 @@ function RoadmapSession() {
                 <h2>マップ設定</h2>
                 {!mapDraft.dirty && !saveRecovery.blocked && <button type="button" className="secondary compact-btn" onClick={() => { setMapStatus(""); setActiveTool("none"); }}>閉じる</button>}
               </div>
-              <form className="map-toolbar" onSubmit={(event) => { event.preventDefault(); if (busy || saveRecovery.blocked || graphSavePending.current) return; setMapStatus("保存中…"); void saveMap().then((saved) => setMapStatus(saved === "unknown" ? "unknown" : saved ? "保存しました" : "保存に失敗しました。入力を保持しています。再試行してください。")); }}>
+              <form className="map-toolbar" onSubmit={(event) => { event.preventDefault(); if (busy || saveRecovery.blocked || graphSavePending.current) return; setActiveTool("settings"); setMapStatus("保存中…"); void saveMap().then((saved) => setMapStatus(saved === "unknown" ? "unknown" : saved ? "保存しました" : "保存に失敗しました。入力を保持しています。再試行してください。")); }}>
                 <label>マップ名（必須）<input name="title" value={mapDraft.values.title} disabled={busy} onChange={(e) => { mapDraft.change("title", e.target.value); setMapStatus(""); }} required maxLength={200} /></label>
                 <label>マップの説明（任意）<input name="description" value={mapDraft.values.description} disabled={busy} onChange={(e) => { mapDraft.change("description", e.target.value); setMapStatus(""); }} maxLength={10000} /></label>
                 <p role="status">{mapStatus === "unknown" ? saveRecovery.blocked ? "保存結果は不明です。現在の保存済み内容を確認してください。" : "前の保存結果は不明です。次に保存すると新たな保存要求を送ります。" : mapStatus || (mapDraft.dirty ? "未保存の変更" : "保存済み")}</p>
