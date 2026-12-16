@@ -1,4 +1,4 @@
-import { WorkspaceNav } from "../../components/navigation/workspace-nav";
+import { WorkspaceHeader } from "../../components/navigation/workspace-nav";
 import { Feedback } from "../../components/common/feedback";
 import { nextNodePosition } from "../../modules/roadmap/layout";
 import { ResourcePanel } from "../../components/resources/resource-panel";
@@ -211,18 +211,22 @@ function RoadmapSession() {
     setSelectedEdge(id); return true;
   }
   return <main className="map-workspace">
-    <header className="app-header"><Link to="/">Kakudo</Link><h1>学習マップ</h1></header><WorkspaceNav workspaceId={workspaceId} />
-    {error && <Feedback error>{error}</Feedback>}
+    <WorkspaceHeader workspaceId={workspaceId} wide title={<h1 className="header-page-title">学習マップ</h1>} />
+    {error && <div className="map-feedback"><Feedback error>{error}</Feedback></div>}
     <GraphSaveRecovery recovery={saveRecovery} onRead={() => { void readSavedGraph(); }} />
-    {refreshFailed && <button className="secondary" disabled={busy} onClick={() => { const recover = retryDisplay.current; if (!recover) return; setBusy(true); void recover().then(() => { setError(""); setRefreshFailed(false); retryDisplay.current = null; }).catch(() => setError("最新の表示を取得できませんでした。接続を確認して再取得してください。")).finally(() => setBusy(false)); }}>最新の表示を再取得</button>}
+    {refreshFailed && <div className="map-feedback"><button className="secondary" disabled={busy} onClick={() => { const recover = retryDisplay.current; if (!recover) return; setBusy(true); void recover().then(() => { setError(""); setRefreshFailed(false); retryDisplay.current = null; }).catch(() => setError("最新の表示を取得できませんでした。接続を確認して再取得してください。")).finally(() => setBusy(false)); }}>最新の表示を再取得</button></div>}
     <div className="map-layout" aria-busy={busy}>
       <aside className="explorer"><h2>マップ一覧</h2>
-        <nav>{maps.map((map) => <Link key={map.id} to="/workspaces/$workspaceId/roadmaps/$roadmapId" params={{ workspaceId, roadmapId: map.id }} activeProps={{ className: "active-map" }}>{map.title}</Link>)}</nav>
+        <nav>{maps.map((map) => <Link key={map.id} to="/workspaces/$workspaceId/roadmaps/$roadmapId" params={{ workspaceId, roadmapId: map.id }} activeOptions={{ includeSearch: false }} activeProps={{ className: "active-map" }} className={map.id === roadmapId ? "active-map" : undefined}>{map.title}</Link>)}</nav>
         <form onSubmit={(event) => { event.preventDefault(); void createMap(event.currentTarget); }}>
           <label>新しいマップ（必須）<input name="title" required maxLength={200} disabled={busy} /></label><button disabled={busy || mapRecovery.blocked}>マップを作成</button>
         </form>
         <CreationRecovery kind="map" workspaceId={workspaceId} recovery={mapRecovery} onRead={() => { void mapRecovery.read(async () => z.object({ roadmaps: z.array(roadmapSchema) }).parse(await request(`/roadmaps${scope}`)).roadmaps); }} />
-        <Link to="/workspaces/$workspaceId/resources" params={{ workspaceId }}>参考資料</Link><Link to="/workspaces/$workspaceId/reviews" params={{ workspaceId }}>レビュー履歴</Link><Link to="/workspaces/$workspaceId/documents" params={{ workspaceId }}>ノート</Link>
+        <div className="explorer-shortcuts">
+          <Link to="/workspaces/$workspaceId/resources" params={{ workspaceId }}>参考資料</Link>
+          <Link to="/workspaces/$workspaceId/reviews" params={{ workspaceId }}>レビュー履歴</Link>
+          <Link to="/workspaces/$workspaceId/documents" params={{ workspaceId }}>ノート</Link>
+        </div>
       </aside>
       <section className="map-center">
         {detail && detail.roadmap.id === roadmapId ? <>

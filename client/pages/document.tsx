@@ -1,6 +1,6 @@
 import { noteSavePresentation } from "../../modules/editor/note-presentation";
 import { NoteSession, type NoteBase } from "../../modules/editor/note-session";
-import { WorkspaceNav } from "../../components/navigation/workspace-nav";
+import { WorkspaceHeader, WorkspaceNav } from "../../components/navigation/workspace-nav";
 import { DocumentNodes } from "../../components/editor/document-nodes";
 import { NoteSaveComparison } from "../../components/editor/note-save-comparison";
 import { LocalRecoveryPanel } from "../../components/editor/local-recovery-panel";
@@ -49,8 +49,8 @@ function DocumentRead({ workspaceId, documentId }: { workspaceId: string; docume
     const frame = requestAnimationFrame(() => window.scrollTo(savedScroll.scrollX, savedScroll.scrollY));
     return () => cancelAnimationFrame(frame);
   }, [error, loaded, savedScroll]);
-  if (error) return <main className="workspace"><WorkspaceNav workspaceId={workspaceId} /><h1>ノートを開けません</h1><p role="alert">{error}</p><button onClick={() => { setError(""); setVersion((value) => value + 1); }}>ノートを再取得</button><Link to="/workspaces/$workspaceId/roadmaps" params={{ workspaceId }}>学習マップへ戻る</Link></main>;
-  if (!loaded) return <main className="workspace"><WorkspaceNav workspaceId={workspaceId} /><p role="status">読み込み中…</p></main>;
+  if (error) return <main className="workspace"><WorkspaceHeader workspaceId={workspaceId} /><div className="page-container page-narrow"><div className="surface-card"><h1>ノートを開けません</h1><p role="alert" className="error">{error}</p><div className="workspace-actions"><button onClick={() => { setError(""); setVersion((value) => value + 1); }}>ノートを再取得</button><Link className="secondary-link" to="/workspaces/$workspaceId/roadmaps" params={{ workspaceId }}>学習マップへ戻る</Link></div></div></div></main>;
+  if (!loaded) return <main className="workspace"><WorkspaceHeader workspaceId={workspaceId} /><div className="page-container page-narrow"><p role="status" className="status-banner">読み込み中…</p></div></main>;
   return <DocumentSession initial={loaded.data} focusOnEntry={creationFocusIntent && loaded.focusAvailable} />;
 }
 function DocumentSession({ initial, focusOnEntry }: { initial: DocumentDetail; focusOnEntry: boolean }) {

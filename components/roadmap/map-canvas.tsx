@@ -13,7 +13,7 @@ function SideOptions() { return edgeSides.map((side) => <option key={side} value
 
 type MapNode = Node<{ title: string; status: string; stats: RoadmapDetail["nodes"][number]["stats"] }, "learning">;
 function LearningCard({ data }: NodeProps<MapNode>) {
-  return <div className="learning-card">{edgeSides.map((side) => <Handle key={side} id={side} type="source" position={positions[side]} className="connection-handle" title={`${sideLabels[side]}の接続点`} aria-label={`${data.title}：${sideLabels[side]}の接続点`} />)}<strong>{data.title}</strong><span>{label(data.status)}</span><small>ノート {data.stats.documents} · 資料 {data.stats.sources}</small><small>未対応の指摘 {data.stats.openFindings}{data.stats.outdatedReviews > 0 ? ` · 更新前 ${data.stats.outdatedReviews}` : ""}</small></div>;
+  return <div className="learning-card" data-status={data.status}>{edgeSides.map((side) => <Handle key={side} id={side} type="source" position={positions[side]} className="connection-handle" title={`${sideLabels[side]}の接続点`} aria-label={`${data.title}：${sideLabels[side]}の接続点`} />)}<strong>{data.title}</strong><span className="node-status-pill" data-status={data.status}>{label(data.status)}</span><small>ノート {data.stats.documents} · 資料 {data.stats.sources}</small><small>未対応の指摘 {data.stats.openFindings}{data.stats.outdatedReviews > 0 ? ` · 更新前 ${data.stats.outdatedReviews}` : ""}</small></div>;
 }
 const nodeTypes = { learning: LearningCard };
 const edgeRenderers = { parallel: ParallelEdge };
@@ -93,7 +93,7 @@ export function MapCanvas({ detail, selected, onSelect, onMove, onConnect, onDel
         }} nodesDraggable={!busy} nodesConnectable={!busy} deleteKeyCode={null}
         onNodeClick={(_e, n) => onSelect(n.id)}
         onConnect={(c) => { if (c.source && c.target) void onConnect(c.source, c.target, type, c.sourceHandle as EdgeSide, c.targetHandle as EdgeSide); }} fitView minZoom={0.2} maxZoom={2}>
-        <Background /><Controls />
+        <Background color="#cbd5e1" gap={20} size={1.25} /><Controls />
       </ReactFlow>
     </div>
     <details><summary>接続一覧 ({detail.edges.length})</summary>{detail.edges.map((e) => <div className="edge-row" key={e.id}><span>{detail.nodes.find((n) => n.id === e.sourceId)?.title} → {detail.nodes.find((n) => n.id === e.targetId)?.title} ({label(e.type)})</span><span className="edge-row-actions"><button className="secondary" disabled={busy} onClick={() => onSelectEdge(e.id)}>接続位置を変更</button><button className="danger" disabled={busy} onClick={() => { void onDeleteEdge(e.id); }}>接続を削除</button></span></div>)}</details>

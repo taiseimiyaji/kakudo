@@ -61,7 +61,7 @@ function ScopedResourcePanel({ workspaceId, target, refresh = 0, onChange, showH
     {load === "loading" && <Feedback>資料を読み込んでいます…</Feedback>}
     {(load === "failed" || refreshFailed) && <><Feedback error>資料を読み込めませんでした。接続を確認して再試行してください。</Feedback><button className="secondary" onClick={retry}>資料を再読み込み</button></>}
     {load === "ready" && <>
-      <ul>{items.map((item) => <ResourceRow key={item.id} item={item} suffix={suffix} unlinkPath={target ? `${path}/${encodeURIComponent(item.id)}${suffix}` : undefined} onUnlink={() => { setItems((current) => current.filter((r) => r.id !== item.id)); setRefreshFailed(false); setVersion((v) => v + 1); setLinkMessage({ text: `「${item.title || item.url}」の関連を外しました。資料は登録済み一覧に残っています。`, error: false }); onChange?.(); }} />)}</ul>
+      <ul className="resource-list">{items.map((item) => <ResourceRow key={item.id} item={item} suffix={suffix} unlinkPath={target ? `${path}/${encodeURIComponent(item.id)}${suffix}` : undefined} onUnlink={() => { setItems((current) => current.filter((r) => r.id !== item.id)); setRefreshFailed(false); setVersion((v) => v + 1); setLinkMessage({ text: `「${item.title || item.url}」の関連を外しました。資料は登録済み一覧に残っています。`, error: false }); onChange?.(); }} />)}</ul>
       {!items.length && !refreshFailed && <p className="muted">登録された資料はありません。</p>}
     </>}
     <ResourceForm scope={target?.kind ?? "workspace"} onDraftProtectionChange={setFormProtected} onSave={async (input) => { const resource = await registerResource(path + suffix, workspaceId, input); added(resource); }} onCheck={(input) => checkResourceRegistration(path + suffix, workspaceId, input)} onConfirmed={(resource) => added(resource)} />
@@ -106,10 +106,17 @@ function ResourceRow({ item, suffix, unlinkPath, onUnlink }: { item: Resource; s
       setMessage({ text: action === "fetch" ? error instanceof UnknownMutationOutcome ? "資料の取得結果を確認できませんでした。処理が完了した可能性があります。接続を確認し、必要なら再試行してください。" : "資料を取得できませんでした（UNAVAILABLE）。内容が間違っているという意味ではありません。接続や公開状況を確認し、再試行してください。" : "関連を外せませんでした。接続を確認して再試行してください。", error: true });
     } finally { if (timer) clearTimeout(timer); if (fetchController.current === controller) fetchController.current = null; pending.current = false; setBusy(null); }
   }
-  return <li aria-busy={!!busy}>
-    <a href={item.url} target="_blank" rel="noreferrer">{item.title || item.url}</a> <small>{label(item.type)}</small>
-    <button className="secondary" disabled={!!busy} onClick={() => void operate("fetch")}>{busy === "fetch" ? "取得確認中…" : "取得を確認"}</button>
-    {unlinkPath && <button className="secondary" disabled={!!busy} onClick={() => void operate("unlink")}>{busy === "unlink" ? "解除中…" : "関連を外す"}</button>}
+  return <li className="resource-item" aria-busy={!!busy}>
+    <div className="resource-item-header">
+      <div className="resource-item-title">
+        <a href={item.url} target="_blank" rel="noreferrer">{item.title || item.url}</a>
+        <small className="resource-type-pill">{label(item.type)}</small>
+      </div>
+      <div className="resource-item-actions">
+        <button className="secondary" disabled={!!busy} onClick={() => void operate("fetch")}>{busy === "fetch" ? "取得確認中…" : "取得を確認"}</button>
+        {unlinkPath && <button className="secondary" disabled={!!busy} onClick={() => void operate("unlink")}>{busy === "unlink" ? "解除中…" : "関連を外す"}</button>}
+      </div>
+    </div>
     {busy && <Feedback>{busy === "fetch" ? "この資料の取得を確認しています…" : "この資料の関連を外しています…"}</Feedback>}
     {message.text && <Feedback error={message.error}>{message.text}</Feedback>}
   </li>;

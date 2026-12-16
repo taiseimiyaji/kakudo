@@ -6,7 +6,7 @@ const DocumentPage = lazyRouteComponent(() => import("./pages/document"));
 const DocumentsPage = lazyRouteComponent(() => import("./pages/documents"));
 const ResourcesPage = lazyRouteComponent(() => import("./pages/resources"));
 const ReviewsPage = lazyRouteComponent(() => import("./pages/reviews"));
-const root = createRootRoute({ component: Outlet, notFoundComponent: () => <main className="workspace"><h1>ページが見つかりません</h1><a href="/">Kakudoへ戻る</a></main> });
+const root = createRootRoute({ component: Outlet, notFoundComponent: () => <main className="workspace"><div className="page-container page-narrow"><div className="surface-card"><h1>ページが見つかりません</h1><p className="intro">お探しのページは移動または削除された可能性があります。</p><a className="primary-link" href="/">Kakudoへ戻る</a></div></div></main> });
 const home = createRoute({ getParentRoute: () => root, path: "/", component: Home });
 const workspace = createRoute({ getParentRoute: () => root, path: "/workspaces/$workspaceId", component: WorkspacePage });
 const maps = createRoute({ getParentRoute: () => root, path: "/workspaces/$workspaceId/roadmaps", component: RoadmapPage });
