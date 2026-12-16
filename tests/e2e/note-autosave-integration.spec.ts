@@ -1,4 +1,4 @@
-import { openNotePanels } from "./manual-note-fixture";
+import { openNotePanels, selectNoteTab } from "./manual-note-fixture";
 import { expect, test } from "@playwright/test";
 
 async function pasteText(editor: import("@playwright/test").Locator, text: string) {
@@ -74,8 +74,8 @@ test("related-node write holds autosave while typing, then carries the new token
   page.on("request", (req) => { if (req.method() === "PUT" && new URL(req.url()).pathname === path) saves++; });
   await page.route(`**${path}/nodes?*`, async (route) => { const response = await route.fetch(); linkToken = (await response.json()).document.lastWriteId; await hold.promise; await route.fulfill({ response }); });
   try {
-    await page.clock.install(); await page.goto(`/workspaces/default/documents/${document.id}`); await openNotePanels(page); await page.getByRole("button", { name: "編集", exact: true }).click(); await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
-    await openNotePanels(page);
+    await page.clock.install(); await page.goto(`/workspaces/default/documents/${document.id}`); await openNotePanels(page, "goals"); await page.getByRole("button", { name: "編集", exact: true }).click(); await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    await openNotePanels(page, "goals");
     const related = page.getByRole("region", { name: "関連する学習項目と目標" }); await related.getByText("学習項目の関連を変更", { exact: true }).click();
     await related.getByRole("checkbox", { name: `${roadmap.title} / A`, exact: true }).uncheck(); await related.getByRole("checkbox", { name: `${roadmap.title} / B`, exact: true }).check();
     await related.getByRole("button", { name: "関連を保存", exact: true }).click(); await expect.poll(() => linkToken).toBeTruthy();
@@ -84,7 +84,7 @@ test("related-node write holds autosave while typing, then carries the new token
     expect((await (await request.get(path)).json()).content).toBe("Human words.");
     const nextSave = page.waitForRequest((req) => req.method() === "PUT" && new URL(req.url()).pathname === path);
     await page.clock.runFor(1000); expect((await nextSave).postDataJSON().baseWriteId).toBe(linkToken); await expect(page.getByText("保存済み", { exact: true })).toBeVisible();
-    await openNotePanels(page);
+    await selectNoteTab(page, "review");
     await expect(page.locator(".stale-review")).toBeVisible();
     const old = await (await request.get(`/api/reviews/${run.id}`)).json(); expect(old.run.objectives[0].text).toBe("Aの目標"); expect(old.revision.contentSnapshot).toBe("Human words.");
     const saved = await (await request.get(path)).json(); expect(saved.content).toBe("Human words. New draft."); expect(saved.nodeIds).toEqual([b.id]);

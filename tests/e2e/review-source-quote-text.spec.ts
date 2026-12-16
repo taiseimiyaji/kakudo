@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import postgres from "postgres";
 import type { APIRequestContext, Page } from "@playwright/test";
-import { expect, test as base } from "./manual-note-fixture";
+import { expect, selectNoteTab, test as base } from "./manual-note-fixture";
 import { requireE2eRunner } from "../../lib/e2e-env";
 
 const test = base.extend<{ workspace: string }>({ workspace: async ({ request }, use) => {
@@ -38,7 +38,7 @@ async function start(page: Page, request: APIRequestContext, api: string, suffix
   return (await (await request.get(`/api/reviews/${run.id}${suffix}`)).json());
 }
 async function openReview(page: Page) {
-  const summary = page.locator("details[data-note-panel=review] > summary"); await summary.focus(); await summary.press("Enter");
+  await selectNoteTab(page, "review");
   await expect(page.getByRole("region", { name: "レビュー", exact: true })).toBeVisible();
 }
 

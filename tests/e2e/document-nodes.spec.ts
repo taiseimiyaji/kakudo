@@ -1,4 +1,4 @@
-import { expect, test, editNote, openNotePanels } from "./manual-note-fixture";
+import { expect, test, editNote, openNotePanels, selectNoteTab } from "./manual-note-fixture";
 
 test("a surviving note can relink nodes, show objectives, keep drafts and return to the selected map node", async ({ page, request }, testInfo) => {
   const { roadmap } = await (await request.post("/api/roadmaps", { data: { title: `Node context ${Date.now()}` } })).json();
@@ -7,7 +7,7 @@ test("a surviving note can relink nodes, show objectives, keep drafts and return
   const { document } = await (await request.post("/api/documents", { data: { title: "Surviving note", content: "My words.", nodeIds: [old.id] } })).json();
   await request.delete(`/api/nodes/${old.id}`);
   try {
-    await page.goto(`/workspaces/default/documents/${document.id}`); await openNotePanels(page); await editNote(page);
+    await page.goto(`/workspaces/default/documents/${document.id}`); await openNotePanels(page, "goals"); await editNote(page, "goals");
     const panel = page.getByRole("region", { name: "関連する学習項目と目標" });
     await expect(panel).toContainText("関連する学習項目はありません");
     const editor = page.getByRole("textbox", { name: "Markdown本文" });
@@ -28,23 +28,29 @@ test("a surviving note can relink nodes, show objectives, keep drafts and return
     await expect(editor).toContainText("My words. My draft."); await expect(page).toHaveURL(new RegExp(`/documents/${document.id}`));
     await page.getByRole("button", { name: "保存", exact: true }).click();
     await expect(page.getByText("保存済み", { exact: true })).toBeVisible();
+    await selectNoteTab(page, "review");
     await page.getByRole("button", { name: "学習目標を確認", exact: true }).click();
     await expect(page.getByLabel("レビューの状態")).toContainText("完了");
     await request.patch(`/api/nodes/${a.id}`, { data: { learningObjectives: ["人間が更新したOAuthの目標"] } });
+    await selectNoteTab(page, "goals");
     await panel.getByRole("button", { name: "学習項目と目標を再取得", exact: true }).click();
     await expect(panel).toContainText("人間が更新したOAuthの目標");
+    await selectNoteTab(page, "review");
     await expect(page.locator(".stale-review")).toContainText("学習目標が変更されています");
     await page.getByRole("button", { name: "もう一度レビュー", exact: true }).click();
     await expect(page.getByLabel("レビューの状態")).toContainText("完了");
     await expect(page.locator(".stale-review")).toHaveCount(0);
+    await selectNoteTab(page, "goals");
     await panel.getByRole("checkbox", { name: `${roadmap.title} / PKCE`, exact: true }).uncheck();
     await panel.getByRole("button", { name: "関連を保存", exact: true }).click();
+    await selectNoteTab(page, "review");
     await expect(page.locator(".stale-review")).toContainText("学習目標が変更されています");
+    await selectNoteTab(page, "goals");
     await page.screenshot({ path: testInfo.outputPath("document-objectives.png"), fullPage: true });
     await returnLink.click();
     await expect(page.getByLabel("学習項目名（必須）", { exact: true })).toHaveValue("OAuth");
     await expect(page.locator(`.react-flow__node[data-id="${a.id}"]`)).toHaveClass(/selected/);
-    await page.goto(`/workspaces/default/documents/${document.id}`); await openNotePanels(page); await editNote(page);
+    await page.goto(`/workspaces/default/documents/${document.id}`); await openNotePanels(page, "goals"); await editNote(page, "goals");
     await panel.getByText("学習項目の関連を変更", { exact: true }).click();
     await panel.getByRole("button", { name: "関連をすべて解除", exact: true }).click();
     await panel.getByRole("button", { name: "関連を保存", exact: true }).click();

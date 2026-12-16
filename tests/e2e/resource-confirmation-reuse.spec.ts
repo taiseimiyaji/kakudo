@@ -12,7 +12,7 @@ test('a lost committed document registration confirms its scoped link and keeps 
     posts++; expect((await route.fetch()).status()).toBe(201); await route.abort();
   });
   try {
-    await page.goto(`/workspaces/default/documents/${document.id}`); await openNotePanels(page);
+    await page.goto(`/workspaces/default/documents/${document.id}`); await openNotePanels(page, 'resources');
     await page.getByRole('button', { name: '編集', exact: true }).click();
     const editor = page.getByRole('textbox', { name: 'Markdown本文' });
     await editor.press('ControlOrMeta+End'); await editor.pressSequentially(' まだ保存していない考察。');

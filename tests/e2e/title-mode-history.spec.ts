@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
+import { selectNoteTab } from './manual-note-fixture';
 
 async function renameWithNativeControl(title: Locator, changed: string) {
   await title.click(); await title.press('ControlOrMeta+a'); await title.pressSequentially(changed);
@@ -68,7 +69,7 @@ test('known save rejection retains title history through modes and deliberate re
     await page.getByRole('button', { name: '保存を再試行', exact: true }).click(); await expect(page.locator('.save-state')).toHaveText('保存済み'); expect(writes[1].baseHash).toBe(before.contentHash); expect(writes[1].baseWriteId).toBe(before.document.lastWriteId); const retried = await (await request.get(path)).json(); expect(retried.document.title).toBe(control);
     await title.click(); await title.press('ControlOrMeta+Shift+z'); await expect(title).toHaveValue(changed); await page.clock.runFor(1000); await expect(page.locator('.save-state')).toHaveText('保存済み'); expect(writes[2].baseWriteId).toBe(retried.document.lastWriteId);
     const final = await (await request.get(path)).json(); expect(final.content).toBe(before.content); expect(final.contentHash).toBe(before.contentHash); expect(final.document.currentRevisionId).toBe(before.document.currentRevisionId); expect(final.nodes).toEqual(before.nodes); expect(otherWrites).toBe(0); expect(writes.map(w => w.status)).toEqual([400, 200, 200]);
-    await page.locator('[data-note-panel=review] > summary').click(); const panel = page.getByRole('region', { name: 'レビュー', exact: true }); await panel.getByRole('button', { name: '全体を確認', exact: true }).click();
+    await selectNoteTab(page, 'review'); const panel = page.getByRole('region', { name: 'レビュー', exact: true }); await panel.getByRole('button', { name: '全体を確認', exact: true }).click();
     await expect.poll(async () => { const history = await (await request.get(`${path}/reviews`)).json(); return history.reviews[0] ? (await (await request.get(`/api/reviews/${history.reviews[0].id}`)).json()).run.status : 'MISSING'; }).toBe('COMPLETED');
     await page.clock.runFor(1000); await expect(panel.getByLabel('レビューの状態')).toContainText('完了'); const history = await (await request.get(`${path}/reviews`)).json(); const detail = await (await request.get(`/api/reviews/${history.reviews[0].id}`)).json(); expect(detail.run.provider).toBe('mock'); expect(detail.revision.contentSnapshot).toBe(before.content); expect(detail.run.quoteSnapshot.map((q: { id: string }) => q.id)).toContain(quoteId); expect(detail.run.objectives.map((o: { text: string }) => o.text)).toContain(objective);
     await writeFile(info.outputPath('audit.json'), JSON.stringify({ controlledClock: true, known400BeforeWrite: true, titleHistorySelectionSurviveFailureAndModes: true, failedAutosaveStillPaused: true, explicitRetryUsesOriginalBase: true, nativeRedoUsesResumedSaveBase: true, registeredQuoteAndHumanGoalRemainInMockRevision: true, otherWrites, statuses: writes.map(w => w.status) }, null, 2));

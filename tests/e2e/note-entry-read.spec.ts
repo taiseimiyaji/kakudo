@@ -1,4 +1,5 @@
 import { expect, test as base } from '@playwright/test';
+import { openMapTool } from './manual-note-fixture';
 
 type Fixture = { mapId: string; mapTitle: string; nodeId: string; documentId: string; title: string; prose: string };
 const test = base.extend<{ note: Fixture }>({ note: async ({ request }, use) => {
@@ -21,7 +22,7 @@ for (const entry of ['note', 'workspace-list', 'node-list'] as const) test(`${en
   await page.route(/\/api\/documents(?:\/|\?)/, async route => { if (!matches(new URL(route.request().url()), entry, note)) return route.continue(); reads++; const response = await route.fetch(); expect(response.status()).toBe(200); if (reads !== 1) return route.fulfill({ response }); held = true; await gate; await route.fulfill({ response }).catch(() => {}); });
   try {
     await page.goto(path(entry, note)); await expect.poll(() => held).toBe(true); await page.clock.runFor(19999); await expect(page.getByRole('alert')).toHaveCount(0); expect(reads).toBe(1); await page.clock.runFor(1); await expect(page.getByRole('alert')).toContainText('ノートの応答が時間内に届きませんでした'); await expect(page.getByText('最初のノートを作りましょう', { exact: true })).toHaveCount(0); await expect(page.getByText('この学習項目に関連するノートはありません。', { exact: true })).toHaveCount(0);
-    if (entry === 'node-list') { await page.getByLabel('新しいノート（必須）').fill('人間の次のノート名'); await page.getByLabel('学習目標（任意・1行1項目）').fill('人間が説明したい目標'); await page.getByLabel('マップ名（必須）').fill('人間が考え直した地図名'); await page.getByLabel('資料URL（必須）').fill('https://example.com/human-draft'); }
+    if (entry === 'node-list') { await openMapTool(page, 'settings'); await page.getByLabel('新しいノート（必須）').fill('人間の次のノート名'); await page.getByLabel('学習目標（任意・1行1項目）').fill('人間が説明したい目標'); await page.getByLabel('マップ名（必須）').fill('人間が考え直した地図名'); await page.getByLabel('資料URL（必須）').fill('https://example.com/human-draft'); }
     await page.clock.runFor(45000); expect(reads).toBe(1); await page.getByRole('button', { name: retryName(entry), exact: true }).click();
     if (entry === 'note') await expect(page.getByRole('region', { name: '閲覧モード' })).toContainText(note.prose); else await expect(page.getByRole('link', { name: note.title, exact: true })).toBeVisible(); expect(reads).toBe(2); release(); await page.unrouteAll({ behavior: 'wait' }); await page.clock.runFor(45000); expect(reads).toBe(2); expect(writes).toBe(0); await expect(page.getByRole('alert')).toHaveCount(0);
     if (entry === 'node-list') { await expect(page.getByLabel('新しいノート（必須）')).toHaveValue('人間の次のノート名'); await expect(page.getByLabel('学習目標（任意・1行1項目）')).toHaveValue('人間が説明したい目標'); await expect(page.getByLabel('マップ名（必須）')).toHaveValue('人間が考え直した地図名'); await expect(page.getByLabel('資料URL（必須）')).toHaveValue('https://example.com/human-draft'); }

@@ -1,4 +1,4 @@
-import { openNotePanels } from "./manual-note-fixture";
+import { openNotePanels, selectNoteTab } from "./manual-note-fixture";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 
 async function setup(request: APIRequestContext, name: string) {
@@ -12,7 +12,7 @@ const region = (page: Page) => page.getByRole("region", { name: "関連する学
 const home = (page: Page) => page.getByRole("navigation", { name: "メインメニュー" }).getByRole("link", { name: "ホーム", exact: true });
 const pending = (page: Page) => region(page).getByText('関連の変更は未保存です。「関連を保存」で確定してください。', { exact: true });
 async function open(page: Page, id: string) {
-  await page.goto(`/workspaces/default/documents/${id}`); await openNotePanels(page); await region(page).getByText("学習項目の関連を変更", { exact: true }).click();
+  await page.goto(`/workspaces/default/documents/${id}`); await openNotePanels(page, "goals"); await region(page).getByText("学習項目の関連を変更", { exact: true }).click();
 }
 
 test("association draft guards links, history and reload; revert and accepted departure clear it", async ({ page, request }) => {
@@ -40,10 +40,10 @@ test("autosave, explicit note save and context refresh retain pending associatio
     await expect(choice).toBeChecked(); await expect(pending(page)).toBeVisible(); await home(page).click(); expect(dialogs).toBe(1);
     await page.getByRole("button", { name: "保存", exact: true }).click(); await expect(page.getByText("保存済み", { exact: true })).toBeVisible(); await expect(choice).toBeChecked(); await expect(pending(page)).toBeVisible();
     await region(page).getByRole("button", { name: "学習項目と目標を再取得", exact: true }).click(); await expect(choice).toBeChecked();
-    await page.getByLabel("資料URL（必須）").fill("https://example.com/retained-association-resource");
+    await selectNoteTab(page, "resources"); await page.getByLabel("資料URL（必須）").fill("https://example.com/retained-association-resource"); await selectNoteTab(page, "goals");
     await region(page).getByRole("button", { name: "関連を保存", exact: true }).click(); await expect(pending(page)).toHaveCount(0);
     const saved = await (await request.get(`/api/documents/${f.document.id}`)).json(); expect(saved.nodeIds.sort()).toEqual(f.nodes.map((n) => n.id).sort()); expect(saved.content).toBe("人間が書いた本文。自分で追記した理解。");
-    await home(page).click(); expect(dialogs).toBe(2); await expect(page.getByLabel("資料URL（必須）")).toHaveValue("https://example.com/retained-association-resource");
+    await home(page).click(); expect(dialogs).toBe(2); await selectNoteTab(page, "resources"); await expect(page.getByLabel("資料URL（必須）")).toHaveValue("https://example.com/retained-association-resource");
     await page.getByLabel("資料URL（必須）").fill(""); await home(page).click(); await expect(page).toHaveURL(/\/workspaces\/default$/); expect(dialogs).toBe(2);
     await open(page, f.document.id); await expect(choice).toBeChecked(); await expect(pending(page)).toHaveCount(0);
   } finally { await f.cleanup(); }

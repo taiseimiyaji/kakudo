@@ -1,5 +1,6 @@
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
+import { openMapTool } from "./manual-note-fixture";
 
 const relations = { PREREQUISITE: "先に学ぶ", PARENT: "親子関係", RELATED: "関連" };
 const view = (page: Page) => page.locator(".react-flow__viewport").evaluate((element) => (element as HTMLElement).style.transform);
@@ -82,10 +83,10 @@ test("same-direction relations return to unchanged single-edge paths without los
     await create("PARENT"); await create("PREREQUISITE"); await page.reload(); await expect(page.locator(".parallel-edge-label")).toHaveCount(3); await labelsAreDistinct(page);
     expect(await path.getAttribute("d")).toBe(originalPath);
     await page.locator(`[data-edge-label="${original.id}"]`).click(); await page.locator(`.react-flow__node[data-id="${a.id}"]`).click();
-    await page.getByLabel("学習目標（任意・1行1項目）").fill("保持する目標"); await page.getByLabel("マップの説明（任意）").fill("保持する説明");
+    await page.getByLabel("学習目標（任意・1行1項目）").fill("保持する目標"); await openMapTool(page, "settings"); await page.getByLabel("マップの説明（任意）").fill("保持する説明");
     await page.locator(`[data-edge-label="${original.id}"]`).click();
     await page.getByRole("button", { name: "拡大", exact: true }).click(); const transform = await view(page);
-    await page.getByText("接続一覧 (3)", { exact: true }).click();
+    await openMapTool(page, "connections");
     for (const relation of ["親子関係", "先に学ぶ"]) {
       await page.locator(".edge-row").filter({ hasText: `(${relation})` }).getByRole("button", { name: "接続を削除" }).click();
       await expect(page.locator(".map-layout")).toHaveAttribute("aria-busy", "false");

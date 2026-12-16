@@ -8,10 +8,12 @@ export default function ResourcesPage() {
   useBlocker({ shouldBlockFn: () => resourceProtected && !window.confirm("未登録または登録結果を確認中の資料があります。このまま移動しますか？"), enableBeforeUnload: resourceProtected });
   return <>
     <WorkspaceHeader workspaceId={workspaceId} />
-    <main className="workspace page-container page-narrow">
-      <div className="page-header">
-        <h1>参考資料</h1>
-        <p className="intro">学びの根拠になる記事や公式資料を登録します。ノートや学習項目にも関連付けられます。</p>
+    <main className="workspace page-container">
+      <div className="collection-header">
+        <div className="collection-title-group">
+          <h1>参考資料</h1>
+          <p className="collection-subtitle">一次資料・公式ドキュメント・記事を管理し、ノートや学習項目の根拠として紐づけます。</p>
+        </div>
       </div>
       <ResourcePanel workspaceId={workspaceId} showHeading={false} onDraftProtectionChange={setResourceProtected} />
     </main>

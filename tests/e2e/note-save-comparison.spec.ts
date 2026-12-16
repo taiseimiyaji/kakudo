@@ -23,7 +23,7 @@ for (const width of [390, 1440]) test(`read-only comparison preserves long human
     const payload = route.request().postDataJSON(); const response = await route.fetch(); puts.push({ ...payload, status: response.status() }); await route.fulfill({ response });
   });
   try {
-    await page.goto(`/workspaces/default/documents/${document.id}`); await openNotePanels(page); await page.getByRole('button', { name: '編集', exact: true }).click();
+    await page.goto(`/workspaces/default/documents/${document.id}`); await openNotePanels(page, 'goals'); await page.getByRole('button', { name: '編集', exact: true }).click();
     const editor = page.getByRole('textbox', { name: 'Markdown本文' }); const identity = await editor.elementHandle();
     await page.getByLabel('ノート名（必須）').fill('人間が入力中の名前');
     const suffix = ' 人間が続けて書いた未保存の考察。'; await editor.press('ControlOrMeta+End'); await editor.pressSequentially(suffix);
@@ -80,7 +80,7 @@ test('unknown recovery GET failure and delayed snapshot do not overwrite input o
     return route.continue();
   });
   try {
-    await page.goto(`/workspaces/default/documents/${document.id}`); await openNotePanels(page); await page.getByRole('button', { name: '編集', exact: true }).click();
+    await page.goto(`/workspaces/default/documents/${document.id}`); await openNotePanels(page, 'goals'); await page.getByRole('button', { name: '編集', exact: true }).click();
     const editor = page.getByRole('textbox', { name: 'Markdown本文' }); await editor.press('ControlOrMeta+End'); await editor.pressSequentially(' 未保存の考察。');
     await page.clock.runFor(1000); await expect(page.locator('.save-state')).toHaveText('保存結果は不明です'); recovering = true;
     const check = page.getByRole('button', { name: '最新の保存内容を確認', exact: true }); await check.click(); await expect(page.getByRole('alert').last()).toContainText('ノートを読み取れませんでした'); await expect(page.getByRole('button', { name: '現在の入力と比べる', exact: true })).toHaveCount(0);

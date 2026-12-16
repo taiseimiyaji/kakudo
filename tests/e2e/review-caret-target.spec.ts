@@ -1,4 +1,4 @@
-import { expect, test } from './manual-note-fixture';
+import { expect, selectNoteTab, test } from './manual-note-fixture';
 
 test('finding navigation moves the caret once and preserves Undo-restored input position', async ({ page, request }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -10,7 +10,7 @@ test('finding navigation moves the caret once and preserves Undo-restored input 
   page.on('request', req => { if (req.method() === 'PUT' && new URL(req.url()).pathname === `/api/documents/${document.id}`) writes++; });
   try {
     await page.goto(`/workspaces/default/documents/${document.id}`);
-    await page.locator('[data-note-panel=review] > summary').click();
+    await selectNoteTab(page, 'review');
     const panel = page.getByRole('region', { name: 'レビュー', exact: true });
     await panel.getByRole('button', { name: '論理を確認', exact: true }).click();
     await expect(panel.getByLabel('レビューの状態')).toContainText('完了', { timeout: 15000 });

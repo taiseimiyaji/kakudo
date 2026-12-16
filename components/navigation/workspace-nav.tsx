@@ -1,6 +1,15 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
+export function BrandMark() {
+  return <span className="brand-symbol" aria-hidden="true">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <path d="M3.5 3.5V12.5H12.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="11" cy="5" r="2.2" fill="currentColor" />
+    </svg>
+  </span>;
+}
+
 export function WorkspaceNav({ workspaceId }: { workspaceId: string }) {
   return <nav className="workspace-nav" aria-label="メインメニュー">
     {([
@@ -18,9 +27,8 @@ export function WorkspaceHeader({ workspaceId, title, wide = false }: { workspac
     <div className="site-header-inner">
       <div className="site-header-brand">
         <Link className="brand-home" to="/">
-          <span className="brand-symbol" aria-hidden="true">角</span>
+          <BrandMark />
           <span className="brand-name">Kakudo</span>
-          {!title && <span className="brand-kana">カクドー</span>}
         </Link>
         {title && <><span className="header-divider" aria-hidden="true" />{title}</>}
       </div>

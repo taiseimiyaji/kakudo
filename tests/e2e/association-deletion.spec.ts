@@ -1,4 +1,4 @@
-import { openNotePanels } from "./manual-note-fixture";
+import { openMapTool, openNodeAdvanced, openNotePanels, selectNoteTab } from "./manual-note-fixture";
 import { expect, test, type Page } from "@playwright/test";
 
 for (const removal of ["node", "map"] as const) for (const humanDraft of [false, true]) {
@@ -17,7 +17,7 @@ for (const removal of ["node", "map"] as const) for (const humanDraft of [false,
       const { document } = await (await request.post("/api/documents", { data: { title: `人間のノート ${suffix}`, content, nodeIds: [nodes[0].id] } })).json(); documentId = document.id;
       page.on("request", (req) => { if (req.method() === "PATCH" && req.url().includes(`/documents/${documentId}/nodes?`)) patches++; });
       await page.route(`**/api/documents/${documentId}/node-options?*`, (route) => failOptions ? route.fulfill({ status: 503, json: {} }) : route.continue());
-      await page.goto(`/workspaces/default/documents/${documentId}`); await openNotePanels(page);
+      await page.goto(`/workspaces/default/documents/${documentId}`); await openNotePanels(page, "goals");
       const region = page.getByRole("region", { name: "関連する学習項目と目標", exact: true });
       const pending = region.getByText("関連の変更は未保存です。「関連を保存」で確定してください。", { exact: true });
       await region.getByText("学習項目の関連を変更", { exact: true }).click();
@@ -29,10 +29,13 @@ for (const removal of ["node", "map"] as const) for (const humanDraft of [false,
       await page.getByRole("button", { name: "保存", exact: true }).click(); await expect(page.getByText("保存済み", { exact: true })).toBeVisible(); await expect(pending).toBeVisible();
       await region.getByRole("button", { name: "関連を保存", exact: true }).click(); await expect(pending).toHaveCount(0); await expect(region.getByRole("article")).toHaveCount(2); expect(patches).toBe(1);
       const saved = await (await request.get(`/api/documents/${documentId}`)).json(); expect(saved.content).toBe(`${content}\n${appended}`);
+      await selectNoteTab(page, "review");
       const review = page.getByRole("region", { name: "レビュー", exact: true }); await review.getByRole("button", { name: "学習目標を確認", exact: true }).click(); await expect(review.getByLabel("レビューの状態")).toContainText("完了", { timeout: 15000 }); await expect(review.locator(".coverage-result")).toHaveCount(2);
+      await selectNoteTab(page, "goals");
       if (humanDraft) { await later.check(); await expect(pending).toBeVisible(); }
       otherPage = await context.newPage(); await otherPage.goto(`/workspaces/default/roadmaps/${maps[1].id}?nodeId=${nodes[1].id}`);
       await expect(otherPage.getByLabel("学習項目名（必須）", { exact: true })).toHaveValue(nodes[1].title);
+      if (removal === "node") await openNodeAdvanced(otherPage); else await openMapTool(otherPage, "settings");
       otherPage.once("dialog", (dialog) => dialog.accept()); await otherPage.getByRole("button", { name: removal === "node" ? "学習項目を削除" : "マップを削除", exact: true }).click();
       if (removal === "map") await otherPage.waitForURL(/\/workspaces\/default\/roadmaps$/);
       else await expect(otherPage.locator(".learning-card")).toHaveCount(0);
@@ -44,7 +47,7 @@ for (const removal of ["node", "map"] as const) for (const humanDraft of [false,
       await region.getByRole("button", { name: "学習項目と目標を再取得", exact: true }).click();
       await expect(second).toHaveCount(0); await expect(first).toBeChecked(); await expect(region.getByRole("article")).toHaveCount(1);
       const latest = await (await request.get(`/api/documents/${documentId}`)).json(); expect(latest.nodeIds).toEqual([nodes[0].id]); expect(latest.content).toBe(saved.content); expect(patches).toBe(1);
-      await expect(review.getByText(/学習目標が変更されています/)).toBeVisible();
+      await selectNoteTab(page, "review"); await expect(review.getByText(/学習目標が変更されています/)).toBeVisible(); await selectNoteTab(page, "goals");
       let warnings = 0; page.on("dialog", async (dialog) => { warnings++; await dialog.dismiss(); });
       if (humanDraft) {
         await expect(later).toBeChecked(); await expect(pending).toBeVisible(); await expect(region.locator("input[type=checkbox]:checked")).toHaveCount(2);

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { selectNoteTab } from './manual-note-fixture';
 
 test('a malformed committed resource-link response preserves the human note draft', async ({ page, request }, info) => {
   await page.clock.install(); await page.clock.pauseAt(new Date());
@@ -17,7 +18,8 @@ test('a malformed committed resource-link response preserves the human note draf
     const editor = page.getByRole('textbox', { name: 'Markdown本文' }); const identity = await editor.elementHandle();
     await editor.press('ControlOrMeta+End'); await editor.pressSequentially(draft);
     await page.getByLabel('ノート名（必須）').fill('人間の未保存の名前');
-    const disclosure = page.locator('[data-note-panel=resources]'); await disclosure.locator(':scope > summary').click();
+    await selectNoteTab(page, 'resources');
+    const disclosure = page.locator('[data-note-panel=resources]');
     const panel = disclosure.getByRole('region', { name: '参考資料', exact: true });
     await expect(panel.getByLabel('登録済み資料')).toBeEnabled(); await panel.getByLabel('登録済み資料').selectOption(resource.id);
     await panel.getByLabel('資料名（任意）').fill('人間が別に残した資料入力');

@@ -2,11 +2,12 @@ import { expect, test } from "@playwright/test";
 
 test("learner can open the seeded workspace", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("書いて、辿って、確かめる。");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("学習マップ・ノート・AIレビューを、ひとつの場所に。");
   await page.getByRole("link", { name: "ワークスペースを開く" }).click();
-  await expect(page.getByRole("heading", { name: "My Knowledge Workspace" })).toBeVisible();
-  await expect(page.getByText("学習スペースに接続しています")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "学習マップ" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ホーム", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /最近のノート/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /学習マップ/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Backend Engineering/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Generate|Rewrite|Apply Fix|Fix with AI|Complete/ })).toHaveCount(0);
 });
 
@@ -26,9 +27,9 @@ test("landing is usable at a narrow viewport", async ({ page }) => {
 
 test("direct workspace URLs and reloads work with the built SPA", async ({ page, request }) => {
   await page.goto("/workspaces/default");
-  await expect(page.getByRole("heading", { name: "My Knowledge Workspace" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ホーム", exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("heading", { name: "My Knowledge Workspace" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ホーム", exact: true })).toBeVisible();
   const unknown = await request.get("/api/unknown");
   expect(unknown.status()).toBe(404);
   expect(unknown.headers()["content-type"]).toContain("application/json");

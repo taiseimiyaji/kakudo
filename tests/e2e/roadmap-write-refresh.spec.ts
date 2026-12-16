@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
+import { openMapTool } from './manual-note-fixture';
 
 test('a committed map save stays successful after one failed view refresh', async ({ page, request }, testInfo) => {
   const { roadmap } = await (await request.post('/api/roadmaps', { data: { title: '保存後再取得の初期名' } })).json();
@@ -17,6 +18,7 @@ test('a committed map save stays successful after one failed view refresh', asyn
   });
   try {
     await page.goto(`/workspaces/default/roadmaps/${roadmap.id}`);
+    await openMapTool(page, 'settings');
     const title = page.getByLabel('マップ名（必須）'); await expect(title).toHaveValue('保存後再取得の初期名');
     await title.fill(newTitle); await page.getByRole('button', { name: 'マップを保存' }).click();
     await expect.poll(() => refreshGets).toBeGreaterThanOrEqual(2);
@@ -68,6 +70,7 @@ for (const laterTitle of ['その後に人間が書いた名前', '初期名']) 
   });
   try {
     await page.goto(`/workspaces/default/roadmaps/${roadmap.id}`);
+    await openMapTool(page, 'settings');
     const title = page.getByLabel('マップ名（必須）'); await title.fill('サーバーに保存済み');
     await page.getByRole('button', { name: 'マップを保存' }).click();
     await expect.poll(() => failedReads).toBeGreaterThanOrEqual(2);
@@ -89,6 +92,7 @@ test('a known rejected map PATCH is not reported as saved', async ({ page, reque
   await page.route(`**/api/roadmaps/${roadmap.id}?*`, (route) => route.request().method() === 'PATCH' ? route.fulfill({ status: 400, json: { error: 'private stack' } }) : route.continue());
   try {
     await page.goto(`/workspaces/default/roadmaps/${roadmap.id}`);
+    await openMapTool(page, 'settings');
     const title = page.getByLabel('マップ名（必須）'); await title.fill('保存されない名前');
     await page.getByRole('button', { name: 'マップを保存' }).click();
     await expect(page.getByText('保存に失敗しました。入力を保持しています。再試行してください。')).toBeVisible();
@@ -137,11 +141,12 @@ test('a confirmed connection POST is not repeated because its first view refresh
   });
   try {
     await page.goto(`/workspaces/default/roadmaps/${roadmap.id}`);
+    await openMapTool(page, 'connections');
     await page.getByRole('combobox', { name: '接続元', exact: true }).selectOption({ label: '元' });
     await page.getByRole('combobox', { name: '接続先', exact: true }).selectOption({ label: '先' });
     await page.getByRole('button', { name: '接続を追加' }).click();
     await expect.poll(() => refreshGets).toBeGreaterThanOrEqual(2);
-    await expect(page.locator('summary')).toHaveText('接続一覧 (1)');
+    await expect(page.locator('.edge-list-details > summary')).toHaveText('接続一覧 (1)');
     expect(posts).toBe(1);
     expect((await (await request.get(`/api/roadmaps/${roadmap.id}`)).json()).edges).toHaveLength(1);
     await expect(page.getByText('変更は保存されましたが、最新の表示を取得できませんでした。再取得してください。')).toHaveCount(0);

@@ -1,4 +1,4 @@
-import { openNotePanels } from "./manual-note-fixture";
+import { openNotePanels, selectNoteTab } from "./manual-note-fixture";
 import { test as base, expect } from './manual-note-fixture';
 
 type Note = { id: string; revisionId: string; runId: string; findingId: string; content: string };
@@ -25,13 +25,13 @@ for (const [previous, desired, button] of [['OPEN', 'RESOLVED', '解決済みに
   await expect(row.getByRole('button', { name: button, exact: true })).toBeDisabled(); let confirmations = 0;
   page.on('dialog', async (dialog) => { confirmations++; await dialog.dismiss(); }); await page.getByRole('link', { name: 'ホーム', exact: true }).click(); expect(confirmations).toBe(1); await expect(page).toHaveURL(new RegExp(`/documents/${note.id}$`));
   await page.getByRole('button', { name: '編集', exact: true }).click(); const editor = page.getByRole('textbox', { name: 'Markdown本文' }); await editor.click(); await editor.press('ControlOrMeta+End'); await editor.pressSequentially('条件を人間が追記する。');
-  await page.getByLabel('ノート名（必須）').fill('人間が未保存の名前'); await page.getByLabel('資料URL（必須）').fill('https://example.com/my-evidence'); await page.getByLabel('資料名（任意）').fill('未登録の資料');
+  await page.getByLabel('ノート名（必須）').fill('人間が未保存の名前'); await selectNoteTab(page, 'resources'); await page.getByLabel('資料URL（必須）').fill('https://example.com/my-evidence'); await page.getByLabel('資料名（任意）').fill('未登録の資料'); await selectNoteTab(page, 'review');
   await page.route(`**/api/reviews/${note.runId}?*`, (route) => { recoveryReads++; return route.continue(); });
   await recovery.getByRole('button', { name: '指摘の現在状態を確認', exact: true }).click(); await expect(recovery.getByText(/確認した現在の状態:/)).toBeVisible(); await expect(row).toHaveAttribute('data-status', desired); await expect(row.getByRole('button', { name: '見送る', exact: true })).toBeDisabled(); expect(patches).toBe(1); expect(posts).toBe(0); expect(recoveryReads).toBeGreaterThanOrEqual(1);
   const allow = recovery.getByRole('button', { name: '現在の状態を確認しました。判断を続ける', exact: true }); await allow.click(); await expect(recovery).toBeVisible(); expect(patches).toBe(1);
   page.removeAllListeners('dialog'); page.once('dialog', (dialog) => dialog.accept()); await allow.click(); await expect(recovery).toHaveCount(0); expect(patches).toBe(1); expect(posts).toBe(0);
   const nextStatus = desired === 'DISMISSED' ? 'RESOLVED' : 'DISMISSED'; await row.getByRole('button', { name: nextStatus === 'RESOLVED' ? '解決済みにする' : '見送る', exact: true }).click(); await expect(row).toHaveAttribute('data-status', nextStatus); expect(patches).toBe(2); expect(posts).toBe(0);
-  await expect(editor).toContainText(note.content + '条件を人間が追記する。'); await expect(page.getByLabel('ノート名（必須）')).toHaveValue('人間が未保存の名前'); await expect(page.getByLabel('資料名（任意）')).toHaveValue('未登録の資料'); expect((await (await request.get(`/api/documents/${note.id}`)).json()).content).toBe(note.content);
+  await expect(editor).toContainText(note.content + '条件を人間が追記する。'); await expect(page.getByLabel('ノート名（必須）')).toHaveValue('人間が未保存の名前'); await selectNoteTab(page, 'resources'); await expect(page.getByLabel('資料名（任意）')).toHaveValue('未登録の資料'); expect((await (await request.get(`/api/documents/${note.id}`)).json()).content).toBe(note.content);
 });
 
 for (const failure of ['server', 'schema'] as const) test(`${failure} reply after commit keeps decision uncertain and never automatically resends`, async ({ page, note }) => {

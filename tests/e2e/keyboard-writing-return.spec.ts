@@ -60,14 +60,14 @@ for (const width of [390, 1440]) test(`keyboard return reveals writing head with
     await editor.pressSequentially("人間の追記");
     await expect.poll(async () => (await stored()).content).toBe(expectedChanged); await expect(page.locator(".save-state")).toHaveText("保存済み");
     const changed = await stored(), writingPuts = puts; expect(await editor.evaluate(e => (e as EditorDOM).cmTile.root.view.state.sliceDoc())).toBe(expectedChanged); for (let i = 0; i < 3; i++) await editor.press("Shift+ArrowLeft"); const selected = await position(page);
-    const summary = page.locator("[data-note-panel=resources] > summary"); await keyTo(page, summary, "Tab"); await page.keyboard.press("Enter");
+    const summary = page.locator("#tab-resources"); await keyTo(page, summary, "Tab"); await page.keyboard.press("Enter");
     const form = page.getByRole("region", { name: "参考資料", exact: true }); await keyTo(page, form.getByLabel("資料URL（必須）"), "Tab"); await page.keyboard.type(`https://example.com/keyboard-return-${document.id}`);
     await page.keyboard.press("Tab"); await page.keyboard.type("自分が必要とした資料"); await keyTo(page, form.getByRole("button", { name: "資料を登録", exact: true }), "Tab"); await page.keyboard.press("Enter");
-    await expect(form.getByText("資料を登録しました。", { exact: true })).toBeVisible(); await keyTo(page, summary, "Shift+Tab"); await page.keyboard.press("Enter");
-    const review = page.locator("[data-note-panel=review] > summary"); await keyTo(page, review, "Shift+Tab"); await page.keyboard.press("Enter");
+    await expect(form.getByText("資料を登録しました。", { exact: true })).toBeVisible();
+    const review = page.locator("#tab-review"); await keyTo(page, review, "Shift+Tab"); await page.keyboard.press("Enter");
     const panel = page.getByRole("region", { name: "レビュー", exact: true }); await keyTo(page, panel.getByRole("button", { name: "論理を確認", exact: true }), "Tab"); await page.keyboard.press("Enter"); await expect(panel.getByLabel("レビューの状態")).toContainText("完了");
     expect((await stored()).content).toBe(changed.content);
-    await keyTo(page, review, "Shift+Tab"); await page.keyboard.press("Enter"); await keyTo(page, editor, "Shift+Tab");
+    await keyTo(page, review, "Shift+Tab"); await keyTo(page, editor, "Shift+Tab");
     observations.shortReviewReturn = await position(page); const returned = await visibleHead(page);
     expect([returned.anchor, returned.head]).toEqual([selected.anchor, selected.head]); expect(await editor.evaluate((e, previous) => e === previous, identity)).toBe(true); expect(puts).toBe(writingPuts);
     await page.screenshot({ path: info.outputPath(`review-return-${width}.png`) });
@@ -77,7 +77,7 @@ for (const width of [390, 1440]) test(`keyboard return reveals writing head with
     for (const kind of ["forward", "backward", "caret"] as const) {
       await selectMiddle(editor, kind); const before = await position(page); if (kind !== "caret") expect(before.length).toBeGreaterThan(500);
       const writes = puts; await keyTo(page, summary, "Tab"); await page.keyboard.press("Enter"); await keyTo(page, form.getByLabel("資料URL（必須）"), "Tab");
-      await keyTo(page, summary, "Shift+Tab"); await page.keyboard.press("Enter"); await keyTo(page, editor, "Shift+Tab"); const after = await visibleHead(page);
+      await keyTo(page, summary, "Shift+Tab"); await keyTo(page, editor, "Shift+Tab"); const after = await visibleHead(page);
       expect([after.anchor, after.head]).toEqual([before.anchor, before.head]); expect(puts).toBe(writes); expect((await stored()).content).toBe(changed.content); observations[kind] = { before, after };
     }
     // The title is the immediate previous control: also exercise forward Tab.
@@ -94,7 +94,7 @@ test("native Tab reveals the head below the sticky header and leaves an already 
   await page.setViewportSize({ width: 390, height: 1000 });
   const { document } = await (await request.post(`/api/documents?workspaceId=${workspace}`, { data: { title: "headと固定ヘッダー", content: original } })).json();
   await page.goto(`/workspaces/${workspace}/documents/${document.id}`); await page.getByRole("button", { name: "編集", exact: true }).click();
-  const editor = page.getByRole("textbox", { name: "Markdown本文" }), summary = page.locator("[data-note-panel=resources] > summary");
+  const editor = page.getByRole("textbox", { name: "Markdown本文" }), summary = page.locator("#tab-resources");
   type NativeFocusWindow = Window & { nativeWritingFocus?: { scrollY: number; headTop: number; headBottom: number; headerBottom: number } };
   const observations: Record<string, unknown> = {};
   for (const kind of ["backward", "caret"] as const) {
@@ -122,7 +122,7 @@ test("mouse and imperative focus preserve their scroll intent", async ({ page, r
   const { document } = await (await request.post(`/api/documents?workspaceId=${workspace}`, { data: { title: "明示的なfocusの位置", content: original } })).json();
   await page.goto(`/workspaces/${workspace}/documents/${document.id}`); await page.getByRole("button", { name: "編集", exact: true }).click(); const editor = page.getByRole("textbox", { name: "Markdown本文" });
   await selectMiddle(editor, "caret"); for (let i = 0; i < 6; i++) await editor.press("Shift+ArrowLeft"); const selection = await position(page);
-  const resources = page.locator("[data-note-panel=resources] > summary"); await keyTo(page, resources, "Tab"); const contextScroll = await page.evaluate(() => scrollY);
+  const resources = page.locator("#tab-resources"); await keyTo(page, resources, "Tab"); const contextScroll = await page.evaluate(() => scrollY);
   await page.getByRole("button", { name: "編集", exact: true }).click(); await settle(page); expect(await page.evaluate(() => scrollY)).toBe(contextScroll); expect([(await position(page)).anchor, (await position(page)).head]).toEqual([selection.anchor, selection.head]);
   await page.getByRole("button", { name: "閲覧", exact: true }).click(); await page.evaluate(() => scrollTo(0, 0)); await page.getByRole("button", { name: "編集", exact: true }).click(); await settle(page); expect(await page.evaluate(() => scrollY)).toBe(contextScroll);
   await keyTo(page, resources, "Tab"); await page.evaluate(() => scrollTo(0, 0)); await editor.click({ position: { x: 30, y: 30 } }); await settle(page); const mouse = await position(page); expect(mouse.anchor).toBe(mouse.head); expect(mouse.head).toBeLessThan(40); expect(mouse.scrollY).toBe(0);
@@ -132,7 +132,7 @@ test("a deferred keyboard reveal yields to newer input, scrolling and focus", as
   await page.setViewportSize({ width: 390, height: 1000 });
   const { document } = await (await request.post(`/api/documents?workspaceId=${workspace}`, { data: { title: "遅延復帰を取り消す", content: original } })).json();
   await page.goto(`/workspaces/${workspace}/documents/${document.id}`); await page.getByRole("button", { name: "編集", exact: true }).click(); const editor = page.getByRole("textbox", { name: "Markdown本文" });
-  const summary = page.locator("[data-note-panel=resources] > summary");
+  const summary = page.locator("#tab-resources");
   // Hold this feature's named measure only. Native focus/caret scrolling,
   // browser frames and normal autosave continue without a synthetic clock.
   type MeasureGate = Window & { keyboardMeasures: (() => void)[] };
@@ -148,8 +148,8 @@ test("a deferred keyboard reveal yields to newer input, scrolling and focus", as
   const observations: Record<string, unknown> = {};
   for (const action of ["none", "key", "scroll", "wheel", "focus", "pointer", "imperative"] as const) {
     await editor.focus(); await selectMiddle(editor, "caret"); for (let i = 0; i < 6; i++) await editor.press("Shift+ArrowLeft"); await settle(page);
-    await keyTo(page, summary, "Tab"); if (await page.locator("[data-note-panel=resources]").getAttribute("open") === null) await page.keyboard.press("Enter");
-    await keyTo(page, page.getByLabel("資料URL（必須）"), "Tab"); await keyTo(page, summary, "Shift+Tab"); await page.keyboard.press("Enter"); await settle(page);
+    await keyTo(page, summary, "Tab"); if (await summary.getAttribute("aria-selected") !== "true") await page.keyboard.press("Enter");
+    await keyTo(page, page.getByLabel("資料URL（必須）"), "Tab"); await keyTo(page, summary, "Shift+Tab"); await settle(page);
     await keyTo(page, editor, "Shift+Tab");
     expect(await page.evaluate(() => (window as unknown as MeasureGate).keyboardMeasures.length)).toBe(1);
     const beforeAction = await page.evaluate(() => ({ scrollY, selected: getSelection()?.toString() }));

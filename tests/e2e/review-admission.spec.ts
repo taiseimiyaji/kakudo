@@ -1,4 +1,4 @@
-import { expect, test, editNote, openNotePanels } from "./manual-note-fixture";
+import { expect, test, editNote, openNotePanels, selectNoteTab } from "./manual-note-fixture";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -31,11 +31,13 @@ for (const reason of ["content", "objectives"] as const) {
         await page.getByRole("button", { name: "保存", exact: true }).click();
         await expect(page.getByText("保存済み", { exact: true })).toBeVisible();
       } else {
+        await selectNoteTab(page, "goals");
         const related = page.getByRole("region", { name: "関連する学習項目と目標" });
         await related.getByText("学習項目の関連を変更", { exact: true }).click();
         await related.getByRole("checkbox", { name: `${roadmap.title} / Goals 100`, exact: true }).uncheck();
         await related.getByRole("button", { name: "関連を保存", exact: true }).click();
         await expect(related.getByRole("status")).toContainText("関連を更新しました");
+        await selectNoteTab(page, "review");
       }
       await panel.getByRole("button", { name: "論理を確認", exact: true }).click();
       await expect(panel.getByLabel("レビューの状態")).toContainText("完了");

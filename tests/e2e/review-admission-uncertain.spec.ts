@@ -1,4 +1,4 @@
-import { openNotePanels } from "./manual-note-fixture";
+import { openNotePanels, selectNoteTab } from "./manual-note-fixture";
 import { test, expect } from './manual-note-fixture';
 import { createDatabase } from '../../db/client';
 import { reviewRuns } from '../../db/schema';
@@ -27,11 +27,11 @@ for (const [type, button, loss] of cases) test(`uncertain ${type} admission open
     const recovery = panel.getByRole('region', { name: 'レビューの受付結果の確認', exact: true }); await expect(recovery.getByRole('alert')).toContainText('受付結果は不明');
     for (const name of cases.map((entry) => entry[1])) await expect(panel.getByRole('button', { name, exact: true })).toBeDisabled(); expect(posts).toBe(1);
     await page.getByRole('button', { name: '編集', exact: true }).click(); await page.getByLabel('ノート名（必須）').fill('保持する人間の名前');
-    const editor = page.getByRole('textbox', { name: 'Markdown本文' }); await editor.click(); await editor.press('ControlOrMeta+End'); await editor.pressSequentially('人間が追記する。'); await page.getByLabel('資料URL（必須）').fill('https://example.com/admission-draft');
+    const editor = page.getByRole('textbox', { name: 'Markdown本文' }); await editor.click(); await editor.press('ControlOrMeta+End'); await editor.pressSequentially('人間が追記する。'); await selectNoteTab(page, 'resources'); await page.getByLabel('資料URL（必須）').fill('https://example.com/admission-draft'); await selectNoteTab(page, 'review');
     await recovery.getByRole('button', { name: '受付済みのレビューを確認', exact: true }).click(); await expect(recovery.getByRole('button', { name: 'このレビューを確認', exact: true })).toHaveCount(1);
     await expect(recovery).toContainText('同じ受付要求の結果とは限りません'); await recovery.getByRole('button', { name: 'このレビューを確認', exact: true }).click();
     await expect(recovery).toBeVisible(); await expect(panel.getByLabel('レビューの状態')).toContainText('完了'); await expect(panel.getByLabel('レビュー履歴')).toHaveValue(admittedId);
-    await expect(editor).toContainText(original + '人間が追記する。'); await expect(page.getByLabel('ノート名（必須）')).toHaveValue('保持する人間の名前'); await expect(page.getByLabel('資料URL（必須）')).toHaveValue('https://example.com/admission-draft');
+    await expect(editor).toContainText(original + '人間が追記する。'); await expect(page.getByLabel('ノート名（必須）')).toHaveValue('保持する人間の名前'); await selectNoteTab(page, 'resources'); await expect(page.getByLabel('資料URL（必須）')).toHaveValue('https://example.com/admission-draft'); await selectNoteTab(page, 'review');
     const saved = await (await request.get(`/api/documents/${documentId}`)).json(); expect(saved.content).toBe(original); expect(saved.document.title).toBe(`受付回復 ${type}`); expect(posts).toBe(1);
     expect((await (await request.get(`/api/documents/${documentId}/reviews`)).json()).reviews).toHaveLength(1); await expect(panel).not.toContainText('secret');
   } finally { await page.unrouteAll({ behavior: 'wait' }); if (documentId) await request.delete(`/api/documents/${documentId}`); }

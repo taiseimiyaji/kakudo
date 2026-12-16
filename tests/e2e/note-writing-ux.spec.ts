@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
+import { openMapTool, selectNoteTab } from './manual-note-fixture';
 
 const paragraph = '認証は「誰が利用しているか」を確かめる手続きで、認可は「どの操作を許可するか」を決める手続きだと理解した。ログインできることと、他の人の記録を編集できることは別の判断になる。身近な場面を思い浮かべ、どこで本人を確認し、どこで権限を確かめるかを自分の言葉で整理していきたい。';
 const ownWords = `# 認証と認可を、自分の言葉で考える\n\n${paragraph}\n\n## 具体例から理解する\n\n${paragraph}\n\n${paragraph}\n\n## まだ確かめたいこと\n\n${paragraph}\n\n${paragraph}\n\n${Array.from({ length: 10 }, () => paragraph).join("\n\n")}`;
@@ -35,6 +36,7 @@ for (const width of [1440, 768, 390]) test(`quiet article writing and truthful s
     await page.getByLabel('新しいマップ（必須）').fill(`静かに学びを書き留める-${width}`);
     await page.getByRole('button', { name: 'マップを作成', exact: true }).click();
     await page.waitForURL(/\/roadmaps\/[^/]+$/); mapId = new URL(page.url()).pathname.split('/').at(-1)!;
+    await openMapTool(page, 'add-node');
     await page.getByLabel('新しい学習項目（必須）').fill('認証と認可の違いを説明する');
     await page.getByRole('button', { name: '学習項目を追加', exact: true }).click();
     await expect(page.getByLabel('学習項目名（必須）', { exact: true })).toHaveValue('認証と認可の違いを説明する');
@@ -47,7 +49,7 @@ for (const width of [1440, 768, 390]) test(`quiet article writing and truthful s
     const editor = page.getByRole('textbox', { name: 'Markdown本文' }); await expect(editor).toBeVisible();
     snapshots.blank = await capture(page, info, '01-blank-writing');
     const firstLineTop = await page.locator('.cm-line').first().evaluate(e => e.getBoundingClientRect().top); expect(firstLineTop).toBeLessThan(360);
-    for (const panel of await page.locator('details[data-note-panel]').all()) await expect(panel).not.toHaveAttribute('open', '');
+    for (const tab of ['goals', 'resources']) await expect(page.locator(`[data-note-panel=${tab}]`)).toBeHidden();
     const identity = await editor.elementHandle();
     await page.getByLabel('ノート名（必須）').press('Enter'); await expect(editor).toBeFocused();
     for (const [index, line] of ownWords.split('\n').entries()) { if (index) await editor.press('Enter'); if (line) await editor.pressSequentially(line); }
@@ -61,7 +63,7 @@ for (const width of [1440, 768, 390]) test(`quiet article writing and truthful s
       snapshots.optionalPreview = await capture(page, info, '03-optional-preview');
       await page.getByRole('button', { name: 'プレビューを非表示', exact: true }).click();
     }
-    await editor.click(); await editor.press('ControlOrMeta+End');
+    await editor.click(); await editor.press('ControlOrMeta+End'); await page.clock.runFor(32);
     snapshots.longWriting = await capture(page, info, '04-long-writing-save-indicator-position', false);
     const badge = await page.locator('.save-state').boundingBox(); expect(badge!.y).toBeGreaterThanOrEqual(0); expect(badge!.y).toBeLessThan(100);
     await page.keyboard.press('Tab');
@@ -75,7 +77,7 @@ for (const width of [1440, 768, 390]) test(`quiet article writing and truthful s
     // Reading screenshot captures at the top; return uses the remembered writing scroll.
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(beforeModeScroll);
     const editSwitchReturnsFocus = true;
-    await editor.click(); await editor.press('ControlOrMeta+End');
+    await editor.click(); await editor.press('ControlOrMeta+End'); await page.clock.runFor(32);
     await page.evaluate(() => navigator.clipboard.writeText('認証と認可は異なる問いに答えるための手続きである。'));
     await editor.press('ControlOrMeta+V');
     const dialog = page.getByRole('dialog');
@@ -86,7 +88,7 @@ for (const width of [1440, 768, 390]) test(`quiet article writing and truthful s
     await expect(dialog).toHaveCount(0); await expect(editor).toBeFocused();
     await editor.press('ControlOrMeta+Z'); await expect(editor).not.toContainText('異なる問いに答える');
     await editor.press('ControlOrMeta+Shift+Z'); await expect(editor).toContainText('異なる問いに答える');
-    await page.locator('[data-note-panel=review] > summary').click();
+    await selectNoteTab(page, 'review');
     const review = page.getByRole('region', { name: 'レビュー', exact: true });
     await expect(review.getByRole('button', { name: '論理を確認', exact: true })).toBeEnabled();
     await review.getByRole('button', { name: '論理を確認', exact: true }).click();
@@ -109,7 +111,7 @@ for (const width of [1440, 768, 390]) test(`quiet article writing and truthful s
     phase = 'normal'; await page.getByRole('button', { name: '保存を再試行', exact: true }).click(); await expect(page.getByText('保存済み', { exact: true })).toBeVisible();
     phase = 'hold'; await editor.click(); await editor.press('ControlOrMeta+End'); await editor.pressSequentially(' 今回の保存対象。'); await page.clock.runFor(1000);
     await expect.poll(() => held).toBe(true); snapshots.pending = await capture(page, info, '10-current-pending');
-    await editor.click(); await editor.press('ControlOrMeta+End'); await editor.pressSequentially(' 応答待ちにさらに人間が書いた考察。');
+    await editor.click(); await editor.press('ControlOrMeta+End'); await page.clock.runFor(32); await editor.pressSequentially(' 応答待ちにさらに人間が書いた考察。');
     snapshots.pendingWithNewerDraft = await capture(page, info, '11-pending-with-newer-human-draft');
     await page.clock.runFor(20000); await expect(page.getByText('保存結果は不明です', { exact: true })).toBeVisible();
     const stoppedPuts = puts; await editor.press('ControlOrMeta+s'); await page.clock.runFor(1000); expect(puts).toBe(stoppedPuts);
@@ -129,7 +131,7 @@ for (const width of [1440, 768, 390]) test(`quiet article writing and truthful s
     snapshots.recovered = await capture(page, info, '15-recovered-confirmed-save');
     const savedBeforeIME = await (await request.get(`/api/documents/${documentId}`)).json();
     let imePuts = 0; page.on('request', req => { if (req.method() === 'PUT' && new URL(req.url()).pathname === `/api/documents/${documentId}`) imePuts++; });
-    await editor.click(); await editor.press('ControlOrMeta+End'); await editor.dispatchEvent('compositionstart'); await editor.pressSequentially(' 日本語の確定前。');
+    await editor.click(); await editor.press('ControlOrMeta+End'); await page.clock.runFor(32); await editor.dispatchEvent('compositionstart'); await editor.pressSequentially(' 日本語の確定前。');
     await page.clock.runFor(3000); expect(imePuts).toBe(0);
     snapshots.composition = await capture(page, info, '16-composition-contract-pending');
     await editor.dispatchEvent('compositionend'); await page.clock.runFor(1000); await expect(page.getByText('保存済み', { exact: true })).toBeVisible(); expect(imePuts).toBe(1);
@@ -154,22 +156,22 @@ test('closed context panels retain independent drafts and departure protection',
     await page.goto(`/workspaces/default/documents/${document.id}`);
     await page.getByRole('button', { name: '編集', exact: true }).click();
     const editor = page.getByRole('textbox', { name: 'Markdown本文' }); const identity = await editor.elementHandle();
-    const goals = page.locator('[data-note-panel=goals]'); await goals.locator(':scope > summary').click();
+    const goals = page.locator('[data-note-panel=goals]'); await selectNoteTab(page, 'goals');
     await goals.getByText('学習項目の関連を変更', { exact: true }).click();
     const selected = goals.getByRole('checkbox', { name: `${roadmap.title} / 認可`, exact: true }); await selected.check();
-    await goals.locator(':scope > summary').click(); await expect(goals.locator(':scope > summary')).toContainText('未確定の変更');
-    const resources = page.locator('[data-note-panel=resources]'); await resources.locator(':scope > summary').click();
+    const resources = page.locator('[data-note-panel=resources]'); await selectNoteTab(page, 'resources');
+    await expect(page.locator('#tab-goals .tab-dot')).toHaveAttribute('aria-label', /未確定の変更/);
     await resources.getByLabel('資料URL（必須）').fill('https://example.com/human-draft');
     await resources.getByLabel('資料名（任意）').fill('人間が選んだ資料名');
-    await resources.locator(':scope > summary').click(); await expect(resources.locator(':scope > summary')).toContainText('未確定の変更');
+    await selectNoteTab(page, 'review'); await expect(page.locator('#tab-resources .tab-dot')).toHaveAttribute('aria-label', /未確定の変更/);
     let warning = ''; page.once('dialog', async d => { warning = d.message(); await d.dismiss(); });
     await page.getByRole('link', { name: '← 学習マップ', exact: true }).click();
     expect(warning).toContain('未登録'); await expect(page).toHaveURL(new RegExp(`/documents/${document.id}$`));
     await page.getByRole('button', { name: '閲覧', exact: true }).click();
     await page.getByRole('button', { name: '編集', exact: true }).click(); await expect(editor).toBeFocused();
     expect(await editor.evaluate((element, old) => element === old, identity)).toBe(true);
-    await resources.locator(':scope > summary').click(); await expect(resources.getByLabel('資料名（任意）')).toHaveValue('人間が選んだ資料名');
-    await goals.locator(':scope > summary').click(); await expect(selected).toBeChecked();
+    await selectNoteTab(page, 'resources'); await expect(resources.getByLabel('資料名（任意）')).toHaveValue('人間が選んだ資料名');
+    await selectNoteTab(page, 'goals'); await expect(selected).toBeChecked();
     await expect(editor).toContainText('人間が書いた本文。'); await expect(page.getByLabel('ノート名（必須）')).toHaveValue('人間の名前');
     expect(mutations).toBe(0);
     const stored = await (await request.get(`/api/documents/${document.id}`)).json(); expect(stored.nodeIds).toEqual([nodes[0].id]); expect(stored.content).toBe('人間が書いた本文。');
@@ -230,8 +232,7 @@ test('clicking the active edit control keeps the current long-writing scroll', a
     await page.getByRole('button', { name: '編集', exact: true }).click(); await expect(editor).toBeFocused();
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(current);
     expect((await (await request.get(`/api/documents/${document.id}`)).json()).content).toBe(ownWords);
-    const resources = page.locator('[data-note-panel=resources]');
-    await resources.locator(':scope > summary').click(); await resources.locator(':scope > summary').click();
+    await selectNoteTab(page, 'resources'); await selectNoteTab(page, 'review');
     await editor.press('ControlOrMeta+End'); await editor.pressSequentially(' 人間が長文の末尾に書き足した考察。'); await editor.press('ControlOrMeta+s');
     await expect(page.locator('.save-state')).toHaveText('保存済み');
     const writingScroll = await page.evaluate(() => scrollY); expect(writingScroll).toBeGreaterThan(500);

@@ -91,6 +91,7 @@ function DocumentSession({ initial, focusOnEntry }: { initial: DocumentDetail; f
   const [composing, setComposing] = useState(false);
   function compositionChange(value: boolean) { session.setComposing(value); setComposing(value); }
   const [mode, setMode] = useState<"read" | "edit">(initial.content ? "read" : "edit");
+  const [sidebarTab, setSidebarTab] = useState<"review" | "goals" | "resources">("review");
   const focusRequested = useRef(false);
   useLayoutEffect(() => {
     const input = titleRef.current; if (!input) return;
@@ -207,61 +208,129 @@ function DocumentSession({ initial, focusOnEntry }: { initial: DocumentDetail; f
       setRestoreBase(null);
     } finally { programmaticRecovery.current = false; }
   }
+  const showToolbar = mode === "edit" || !!savePresentation.detail || localView.candidates.length > 0;
+  const saveDotState = savePresentation.attention ? "attention" : dirty || saving ? "pending" : "saved";
   return <main className="document-workspace" onKeyDown={(event) => {
     if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "s") {
       event.preventDefault();
       if (!busy && !outcomeUnknown && !paste && !composing && title.trim()) void save();
     }
   }}>
-    <header className="app-header note-header"><Link to="/workspaces/$workspaceId/roadmaps" params={{ workspaceId }}>← 学習マップ</Link><h1>ノート</h1><div className="mode-switch" role="group" aria-label="ノートの表示モード"><button className="secondary" aria-pressed={mode === "read"} disabled={!!paste} onClick={() => { if (mode === "edit") { editPosition.current = editorRef.current?.captureReadingAnchor(document.querySelector(".note-header")) ?? null; editorRef.current?.rememberPosition(); } setMode("read"); }}>閲覧</button><button className="secondary" aria-pressed={mode === "edit"} disabled={!!paste} onClick={showEdit}>編集</button></div><span className="save-state" role="status" aria-atomic="true" data-attention={savePresentation.attention} title={savePresentation.detail}>{savePresentation.label}</span><button ref={saveButtonRef} className="secondary" disabled={busy || outcomeUnknown || !!paste || composing || !title.trim()} onClick={() => { void save(); }}>{localRecoveryCanceled ? "自動保存を再開" : localRecoveryPending ? "復元した下書きを保存" : retryRequired ? "保存を再試行" : "保存"}</button><details className="note-navigation"><summary>メニュー</summary><WorkspaceNav workspaceId={workspaceId} /></details></header>
-    {error && <p role="alert" className="error">{error} 自動保存を停止しています。入力内容はこの画面に残っています。{outcomeUnknown ? "直前の保存・引用がサーバーに反映されたかは不明です。タブを閉じたり再読み込みしたりすると、サーバーに反映されていない入力は復元できない可能性があります。「最新の保存内容を確認」で保存済みの本文と名前を確かめてください。この取得だけでは引用の成否は確定しません。現在の本文と名前を保存する場合だけ、「確認した内容を基準に再試行」の後に「保存を再試行」を押してください。確認だけでは保存しません。" : "再読み込みする前に本文と名前を確認してください。"}</p>}{recoveryError && <p role="alert" className="error">{recoveryError}</p>}
-    {retryRequired && (!localRecoveryPending || error) && <button disabled={busy || !!paste} onClick={() => { const version = ++latestReadVersion.current; latestReadStop.current?.(); setLatest(null); setRecovering(true); setRecoveryError(""); latestReadStop.current = readNote({ load: async (signal) => documentDetailSchema.refine(({ document }) => document.id === id && document.workspaceId === workspaceId).parse(await request(`/documents/${id}?workspaceId=${encodeURIComponent(workspaceId)}`, "GET", undefined, { signal })), onData: (data) => { if (version === latestReadVersion.current) { setLatest(data); setRecovering(false); } }, onError: (e) => { if (version === latestReadVersion.current) { setRecoveryError(e.message); setRecovering(false); } } }); }}>最新の保存内容を確認</button>}
-    {latest && <button className="secondary" onClick={() => latestPanelRef.current?.scrollIntoView({ block: "start" })}>取得した保存内容を見る</button>}
-    <div className="document-toolbar" data-attention={savePresentation.attention}>
+    <header className="app-header note-header">
+      <Link to="/workspaces/$workspaceId/roadmaps" params={{ workspaceId }}>← 学習マップ</Link>
+      <h1>ノート</h1>
+      <div className="mode-switch" role="group" aria-label="ノートの表示モード">
+        <button className="secondary" aria-pressed={mode === "read"} disabled={!!paste} onClick={() => { if (mode === "edit") { editPosition.current = editorRef.current?.captureReadingAnchor(document.querySelector(".note-header")) ?? null; editorRef.current?.rememberPosition(); } setMode("read"); }}>閲覧</button>
+        <button className="secondary" aria-pressed={mode === "edit"} disabled={!!paste} onClick={showEdit}>編集</button>
+      </div>
+      <span className="save-state" role="status" aria-atomic="true" data-attention={savePresentation.attention} data-state={saveDotState} title={savePresentation.detail || savePresentation.label}>
+        <span className="save-dot" aria-hidden="true" />{savePresentation.label}
+      </span>
+      <button ref={saveButtonRef} className={dirty || retryRequired || localRecoveryPending ? "" : "secondary"} disabled={busy || outcomeUnknown || !!paste || composing || !title.trim()} onClick={() => { void save(); }}>{localRecoveryCanceled ? "自動保存を再開" : localRecoveryPending ? "復元した下書きを保存" : retryRequired ? "保存を再試行" : "保存"}</button>
+      <details className="note-navigation"><summary aria-label="メニュー">メニュー</summary><WorkspaceNav workspaceId={workspaceId} /></details>
+    </header>
 
-      {mode === "edit" && <><button className="secondary" data-preview-toggle aria-pressed={showPreview} disabled={!!paste} onClick={togglePreview}>{showPreview ? "プレビューを非表示" : "プレビューを表示"}</button><button className="secondary" disabled={!!paste} onClick={() => editorRef.current?.openSearch()}>本文を検索</button></>}
-      <button className="secondary local-recovery-jump" onClick={() => document.getElementById("local-recovery")?.scrollIntoView({ block: "start" })}>端末内の下書き{localView.candidates.length ? `（候補${localView.candidates.length}件）` : ""}</button>
-      <p className="muted" data-save-detail>{savePresentation.detail}</p>
+    <div className={`note-layout${mode === "edit" && showPreview ? " is-split-preview" : ""}`}>
+      <div className="note-main">
+        {error && <p role="alert" className="error">{error} 自動保存を停止しています。入力内容はこの画面に残っています。{outcomeUnknown ? "直前の保存・引用がサーバーに反映されたかは不明です。タブを閉じたり再読み込みしたりすると、サーバーに反映されていない入力は復元できない可能性があります。「最新の保存内容を確認」で保存済みの本文と名前を確かめてください。この取得だけでは引用の成否は確定しません。現在の本文と名前を保存する場合だけ、「確認した内容を基準に再試行」の後に「保存を再試行」を押してください。確認だけでは保存しません。" : "再読み込みする前に本文と名前を確認してください。"}</p>}
+        {recoveryError && <p role="alert" className="error">{recoveryError}</p>}
+        {retryRequired && (!localRecoveryPending || error) && <div className="recovery-action-row"><button disabled={busy || !!paste} onClick={() => { const version = ++latestReadVersion.current; latestReadStop.current?.(); setLatest(null); setRecovering(true); setRecoveryError(""); latestReadStop.current = readNote({ load: async (signal) => documentDetailSchema.refine(({ document }) => document.id === id && document.workspaceId === workspaceId).parse(await request(`/documents/${id}?workspaceId=${encodeURIComponent(workspaceId)}`, "GET", undefined, { signal })), onData: (data) => { if (version === latestReadVersion.current) { setLatest(data); setRecovering(false); } }, onError: (e) => { if (version === latestReadVersion.current) { setRecoveryError(e.message); setRecovering(false); } } }); }}>最新の保存内容を確認</button>{latest && <button className="secondary" onClick={() => latestPanelRef.current?.scrollIntoView({ block: "start" })}>取得した保存内容を見る</button>}</div>}
+
+        {showToolbar && (
+          <div className="document-toolbar" data-attention={savePresentation.attention}>
+            {mode === "edit" && <>
+              <button className="secondary" data-preview-toggle aria-pressed={showPreview} disabled={!!paste} onClick={togglePreview}>{showPreview ? "プレビューを非表示" : "プレビューを表示"}</button>
+              <button className="secondary" disabled={!!paste} onClick={() => editorRef.current?.openSearch()}>本文を検索</button>
+            </>}
+            <button className="secondary local-recovery-jump" onClick={() => document.getElementById("local-recovery")?.scrollIntoView({ block: "start" })}>端末内の下書き{localView.candidates.length ? `（候補${localView.candidates.length}件）` : ""}</button>
+            {savePresentation.detail && <p className="save-detail-banner" data-save-detail>{savePresentation.detail}</p>}
+          </div>
+        )}
+
+        <label className="document-title" hidden={mode !== "edit"}><span className="visually-hidden">ノート名（必須）</span><textarea ref={titleRef} rows={1} value={title} onChange={(e) => editTitle(e.target.value)} onCompositionStart={() => compositionChange(true)} onCompositionEnd={() => compositionChange(false)} onKeyDown={(event) => { if (event.key === "Enter" && !composing && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) { event.preventDefault(); editorRef.current?.restoreFocus(); } }} maxLength={200} required placeholder="ノートのタイトル" /></label>
+        {mode === "edit" && !title.trim() && <p className="muted">ノート名を入力すると自動保存できます。</p>}
+
+        <div className={`editor-split${showPreview ? "" : " editor-only"}`} hidden={mode !== "edit"}>
+          <section><h2>本文（Markdown）</h2><MarkdownEditor initialContent={initial.content} focusOnMount={focusNewNote} editorRef={editorRef} onChange={editContent} onPaste={openPaste} onCompositionChange={compositionChange} highlight={highlight} highlightRequest={selection} /></section>
+          {showPreview && <section><h2>プレビュー</h2><MarkdownPreview content={content} /></section>}
+        </div>
+
+        {mode === "read" && (
+          <section className="note-reading" aria-label="閲覧モード" ref={readingRef}>
+            <div className="note-article-sheet">
+              <header className="note-article-header">
+                {nodes.length > 0 && (
+                  <div className="note-topic-chips" aria-label="関連する学習項目">
+                    {nodes.map((node) => (
+                      <Link key={node.id} className="topic-chip" to="/workspaces/$workspaceId/roadmaps/$roadmapId" params={{ workspaceId, roadmapId: node.roadmapId }} search={{ nodeId: node.id }}>{node.title}</Link>
+                    ))}
+                  </div>
+                )}
+                <h2 className="note-reading-title">{title}</h2>
+              </header>
+              {content ? <MarkdownPreview content={content} label="ノート本文" trackSourcePosition /> : <p className="empty-state compact-empty">本文はまだありません。「編集」に切り替えて書き始めましょう。</p>}
+            </div>
+          </section>
+        )}
+
+        {paste && <PasteDialog paste={paste} quoteBlocked={outcomeUnknown || localRecoveryPending} onClose={() => closePaste(paste)} onResource={async (input) => { await registerResource(`/documents/${id}/resources?workspaceId=${encodeURIComponent(workspaceId)}`, workspaceId, input); setResourceVersion((v) => v + 1); closePaste(paste); }} onResourceCheck={(input) => checkResourceRegistration(`/documents/${id}/resources?workspaceId=${encodeURIComponent(workspaceId)}`, workspaceId, input)} onResourceConfirmed={(_resource, message) => { if (pasteRef.current !== paste) return; setResourceConfirmation(message); setResourceVersion((v) => v + 1); closePaste(paste); }} onQuote={async (sourceUrl, sourceTitle) => {
+          await session.addQuote(paste.content, (draft) => writer.quote({ text: paste.text, sourceUrl, sourceTitle, from: paste.from, to: paste.to, ...draft }), (content) => {
+            if (!editorRef.current) throw new Error("ノートを閉じています");
+            programmaticRecovery.current = true;
+            try { editorRef.current.applyQuote(paste, content); }
+            finally { programmaticRecovery.current = false; }
+          });
+          invalidateLatest(); closePaste(paste);
+        }} />}
+        {resourceConfirmation && <Feedback>{resourceConfirmation}</Feedback>}
+        {latest && <section className="latest-document" ref={latestPanelRef} aria-label="最新の保存内容"><h2>最新の保存内容</h2><NoteSaveComparison title={title} content={content} nodes={nodes} latest={latest} /><p>編集中の本文と名前は保持されています。{outcomeUnknown ? "この取得結果だけでは直前の保存・引用の成功・失敗は確定しません。現在の入力を保存すると、確認した本文と名前を置き換えます。" : "確認後、現在の入力を保存する場合は再試行してください。"}</p><button disabled={busy || !!paste} onClick={() => { if (outcomeUnknown && !window.confirm("直前の保存・引用の結果は不明です。確認した保存内容を基準に、現在の本文と名前で置き換えるために保存を再開しますか？確認だけでは書き込みません。")) return; session.acceptBase({ title: latest.document.title, content: latest.content, hash: latest.contentHash, writeId: latest.document.lastWriteId, revisionId: latest.document.currentRevisionId }); focusRetryAfterBase.current = true; setNodes(latest.nodes); setConfirmedNodes((current) => ({ version: current.version + 1, writeId: latest.document.lastWriteId })); setContextVersion((v) => v + 1); invalidateLatest(); }}>確認した内容を基準に再試行</button></section>}
+      </div>
+
+      <aside className="note-context note-sidebar" aria-label="ノートの補助情報">
+        <div className="note-sidebar-card">
+          <div className="note-sidebar-tabs" role="tablist" aria-label="補助パネル切替">
+            <button type="button" role="tab" id="tab-review" aria-selected={sidebarTab === "review"} aria-controls="panel-review" className={`sidebar-tab${sidebarTab === "review" ? " is-active" : ""}`} onClick={() => setSidebarTab("review")}>
+              レビュー{reviewProtected && <span className="tab-dot" title="確認中の操作あり" aria-label="（確認中の操作あり）" />}
+            </button>
+            <button type="button" role="tab" id="tab-goals" aria-selected={sidebarTab === "goals"} aria-controls="panel-goals" className={`sidebar-tab${sidebarTab === "goals" ? " is-active" : ""}`} onClick={() => setSidebarTab("goals")}>
+              目標・関連{nodes.length > 0 && <span className="tab-count">{nodes.length}</span>}{associationProtected && <span className="tab-dot" title="未確定の変更あり" aria-label="（未確定の変更あり）" />}
+            </button>
+            <button type="button" role="tab" id="tab-resources" aria-selected={sidebarTab === "resources"} aria-controls="panel-resources" className={`sidebar-tab${sidebarTab === "resources" ? " is-active" : ""}`} onClick={() => setSidebarTab("resources")}>
+              資料{resourceProtected && <span className="tab-dot" title="未確定の変更あり" aria-label="（未確定の変更あり）" />}
+            </button>
+          </div>
+
+          <div className="note-sidebar-body">
+            <div id="panel-review" role="tabpanel" aria-labelledby="tab-review" data-note-panel="review" hidden={sidebarTab !== "review"}>
+              <ReviewPanel documentId={id} workspaceId={workspaceId} revisionId={revisionId} dirty={dirty || busy || retryRequired} content={content} onSelect={(finding) => { setSelection(finding); if (finding) setMode("edit"); }} initialRunId={initialRunId} contextVersion={contextVersion} onReviewProtectionChange={setReviewProtected} />
+            </div>
+            <div id="panel-goals" role="tabpanel" aria-labelledby="tab-goals" data-note-panel="goals" hidden={sidebarTab !== "goals"}>
+              <DocumentNodes documentId={id} workspaceId={workspaceId} nodes={nodes} confirmation={confirmedNodes} disabled={busy || !!paste} writeBlocked={outcomeUnknown || localRecoveryPending} onDraftProtectionChange={setAssociationProtected} onRefresh={() => setContextVersion((value) => value + 1)} onLinkedRemovalConfirmed={() => { if (latest || recovering) setRecoveryError("項目の再取得で関連の状態が変わりました。最新の保存内容をもう一度確認してください。本文と名前は保持しています。"); invalidateLatest(); }} onSave={async (nodeIds, onWrite) => {
+                invalidateLatest();
+                const result = await session.updateContext((baseWriteId) => { onWrite(baseWriteId); return request(`/documents/${id}/nodes?workspaceId=${encodeURIComponent(workspaceId)}`, "PATCH", { nodeIds, baseWriteId }).then((payload) => documentLinksSchema.parse(payload)); });
+                setNodes(result.nodes); setContextVersion((v) => v + 1);
+              }} />
+            </div>
+            <div id="panel-resources" role="tabpanel" aria-labelledby="tab-resources" data-note-panel="resources" hidden={sidebarTab !== "resources"}>
+              <ResourcePanel workspaceId={workspaceId} target={{ kind: "document", id }} refresh={resourceVersion} onDraftProtectionChange={setResourceProtected} />
+            </div>
+          </div>
+        </div>
+
+        <LocalRecoveryPanel view={localView} note={state} onEnable={() => { void localRecovery.enable(session.getSnapshot); }} onDisable={() => { if (confirm("このノートの端末内候補をすべて削除し、これからの保存も無効にしますか？サーバーの保存版は変わりません。")) void localRecovery.disable(); }} onRefresh={() => { void localRecovery.refresh(); }} onRestore={restoreCandidate} onDiscard={(candidate) => { if (confirm("この端末の候補を破棄しますか？サーバーの保存版は変わりません。")) void localRecovery.discard(candidate); }} canRestore={!dirty && !busy && (!retryRequired || localRecoveryCanceled) && !outcomeUnknown && !paste} canUndoRestore={restoreUndo && localRecoveryPending && !saving && !paste && sameRestoreBase(state.saved)} onUndoRestore={undoRestore} />
+
+        <div className="note-manage-card">
+          <details className="document-metadata"><summary>保存情報</summary><p className="document-path">{initial.document.path}</p><p aria-label="現在の保存版">保存版: {revisionId ?? "未作成（保存すると作成されます）"}</p></details>
+          <button className="danger note-delete-btn" disabled={busy || outcomeUnknown || localRecoveryPending || !!paste} onClick={() => {
+            if (!confirm("このノートとMarkdownファイルを削除しますか？")) return;
+            void session.remove(() => request(`/documents/${id}?workspaceId=${encodeURIComponent(workspaceId)}`, "DELETE")).then(async (removed) => {
+              if (!removed) return;
+              if (!await localRecovery.disable()) window.alert("ノートはサーバーから削除されましたが、端末内候補を消去できませんでした。ブラウザのサイトデータを確認してください。");
+              void navigate({ to: "/workspaces/$workspaceId/roadmaps", params: { workspaceId }, ignoreBlocker: true });
+            });
+          }}>ノートを削除</button>
+        </div>
+      </aside>
     </div>
-    <label className="document-title" hidden={mode !== "edit"}><span className="visually-hidden">ノート名（必須）</span><textarea ref={titleRef} rows={1} value={title} onChange={(e) => editTitle(e.target.value)} onCompositionStart={() => compositionChange(true)} onCompositionEnd={() => compositionChange(false)} onKeyDown={(event) => { if (event.key === "Enter" && !composing && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) { event.preventDefault(); editorRef.current?.restoreFocus(); } }} maxLength={200} required /></label>{mode === "read" && <h2 className="note-reading-title">{title}</h2>}
-    {mode === "edit" && !title.trim() && <p className="muted">ノート名を入力すると自動保存できます。</p>}
-    <div className={`editor-split${showPreview ? "" : " editor-only"}`} hidden={mode !== "edit"}><section><h2>本文（Markdown）</h2><MarkdownEditor initialContent={initial.content} focusOnMount={focusNewNote} editorRef={editorRef} onChange={editContent} onPaste={openPaste} onCompositionChange={compositionChange} highlight={highlight} highlightRequest={selection} /></section>{showPreview && <section><h2>プレビュー</h2><MarkdownPreview content={content} /></section>}</div>
-    {mode === "read" && <section className="note-reading" aria-label="閲覧モード" ref={readingRef}>{content ? <MarkdownPreview content={content} label="ノート本文" trackSourcePosition /> : <p className="empty-state">本文はまだありません。「編集」に切り替えて書き始めましょう。</p>}</section>}
-    {paste && <PasteDialog paste={paste} quoteBlocked={outcomeUnknown || localRecoveryPending} onClose={() => closePaste(paste)} onResource={async (input) => { await registerResource(`/documents/${id}/resources?workspaceId=${encodeURIComponent(workspaceId)}`, workspaceId, input); setResourceVersion((v) => v + 1); closePaste(paste); }} onResourceCheck={(input) => checkResourceRegistration(`/documents/${id}/resources?workspaceId=${encodeURIComponent(workspaceId)}`, workspaceId, input)} onResourceConfirmed={(_resource, message) => { if (pasteRef.current !== paste) return; setResourceConfirmation(message); setResourceVersion((v) => v + 1); closePaste(paste); }} onQuote={async (sourceUrl, sourceTitle) => {
-      await session.addQuote(paste.content, (draft) => writer.quote({ text: paste.text, sourceUrl, sourceTitle, from: paste.from, to: paste.to, ...draft }), (content) => {
-        if (!editorRef.current) throw new Error("ノートを閉じています");
-        programmaticRecovery.current = true;
-        try { editorRef.current.applyQuote(paste, content); }
-        finally { programmaticRecovery.current = false; }
-      });
-      invalidateLatest(); closePaste(paste);
-    }} />}
-    {resourceConfirmation && <Feedback>{resourceConfirmation}</Feedback>}
-    {latest && <section className="latest-document" ref={latestPanelRef} aria-label="最新の保存内容"><h2>最新の保存内容</h2><NoteSaveComparison title={title} content={content} nodes={nodes} latest={latest} /><p>編集中の本文と名前は保持されています。{outcomeUnknown ? "この取得結果だけでは直前の保存・引用の成功・失敗は確定しません。現在の入力を保存すると、確認した本文と名前を置き換えます。" : "確認後、現在の入力を保存する場合は再試行してください。"}</p><button disabled={busy || !!paste} onClick={() => { if (outcomeUnknown && !window.confirm("直前の保存・引用の結果は不明です。確認した保存内容を基準に、現在の本文と名前で置き換えるために保存を再開しますか？確認だけでは書き込みません。")) return; session.acceptBase({ title: latest.document.title, content: latest.content, hash: latest.contentHash, writeId: latest.document.lastWriteId, revisionId: latest.document.currentRevisionId }); focusRetryAfterBase.current = true; setNodes(latest.nodes); setConfirmedNodes((current) => ({ version: current.version + 1, writeId: latest.document.lastWriteId })); setContextVersion((v) => v + 1); invalidateLatest(); }}>確認した内容を基準に再試行</button></section>}
-    <aside className="note-context" aria-label="ノートの補助情報">
-      <details className="note-context-panel" data-note-panel="goals"><summary>目標・関連{associationProtected ? "（未確定の変更あり）" : ""}</summary>
-    <DocumentNodes documentId={id} workspaceId={workspaceId} nodes={nodes} confirmation={confirmedNodes} disabled={busy || !!paste} writeBlocked={outcomeUnknown || localRecoveryPending} onDraftProtectionChange={setAssociationProtected} onRefresh={() => setContextVersion((value) => value + 1)} onLinkedRemovalConfirmed={() => { if (latest || recovering) setRecoveryError("項目の再取得で関連の状態が変わりました。最新の保存内容をもう一度確認してください。本文と名前は保持しています。"); invalidateLatest(); }} onSave={async (nodeIds, onWrite) => {
-      invalidateLatest();
-      const result = await session.updateContext((baseWriteId) => { onWrite(baseWriteId); return request(`/documents/${id}/nodes?workspaceId=${encodeURIComponent(workspaceId)}`, "PATCH", { nodeIds, baseWriteId }).then((payload) => documentLinksSchema.parse(payload)); });
-      setNodes(result.nodes); setContextVersion((v) => v + 1);
-    }} />
-      </details>
-      <details className="note-context-panel" data-note-panel="review" open={initialRunId ? true : undefined}><summary>レビュー{reviewProtected ? "（確認中の操作あり）" : ""}</summary>
-    <ReviewPanel documentId={id} workspaceId={workspaceId} revisionId={revisionId} dirty={dirty || busy || retryRequired} content={content} onSelect={(finding) => { setSelection(finding); if (finding) setMode("edit"); }} initialRunId={initialRunId} contextVersion={contextVersion} onReviewProtectionChange={setReviewProtected} />
-      </details>
-      <details className="note-context-panel" data-note-panel="resources"><summary>資料{resourceProtected ? "（未確定の変更あり）" : ""}</summary>
-    <ResourcePanel workspaceId={workspaceId} target={{ kind: "document", id }} refresh={resourceVersion} onDraftProtectionChange={setResourceProtected} />
-      </details>
-      <details className="document-metadata"><summary>保存情報</summary><p className="document-path">{initial.document.path}</p><p aria-label="現在の保存版">保存版: {revisionId ?? "未作成（保存すると作成されます）"}</p></details>
-    </aside>
-    <LocalRecoveryPanel view={localView} note={state} onEnable={() => { void localRecovery.enable(session.getSnapshot); }} onDisable={() => { if (confirm("このノートの端末内候補をすべて削除し、これからの保存も無効にしますか？サーバーの保存版は変わりません。")) void localRecovery.disable(); }} onRefresh={() => { void localRecovery.refresh(); }} onRestore={restoreCandidate} onDiscard={(candidate) => { if (confirm("この端末の候補を破棄しますか？サーバーの保存版は変わりません。")) void localRecovery.discard(candidate); }} canRestore={!dirty && !busy && (!retryRequired || localRecoveryCanceled) && !outcomeUnknown && !paste} canUndoRestore={restoreUndo && localRecoveryPending && !saving && !paste && sameRestoreBase(state.saved)} onUndoRestore={undoRestore} />
-    <footer><span>本文は自分の言葉で書きます。</span><button className="danger" disabled={busy || outcomeUnknown || localRecoveryPending || !!paste} onClick={() => {
-      if (!confirm("このノートとMarkdownファイルを削除しますか？")) return;
-      void session.remove(() => request(`/documents/${id}?workspaceId=${encodeURIComponent(workspaceId)}`, "DELETE")).then(async (removed) => {
-        if (!removed) return;
-        if (!await localRecovery.disable()) window.alert("ノートはサーバーから削除されましたが、端末内候補を消去できませんでした。ブラウザのサイトデータを確認してください。");
-        void navigate({ to: "/workspaces/$workspaceId/roadmaps", params: { workspaceId }, ignoreBlocker: true });
-      });
-    }}>ノートを削除</button></footer>
   </main>;
 }
