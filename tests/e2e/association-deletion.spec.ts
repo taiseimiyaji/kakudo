@@ -1,4 +1,4 @@
-import { openMapTool, openNodeAdvanced, openNotePanels, selectNoteTab } from "./manual-note-fixture";
+import { openMapTool, openNodeAdvanced, openNotePanels, openWorkspaceNav, selectNoteTab } from "./manual-note-fixture";
 import { expect, test, type Page } from "@playwright/test";
 
 for (const removal of ["node", "map"] as const) for (const humanDraft of [false, true]) {
@@ -51,13 +51,13 @@ for (const removal of ["node", "map"] as const) for (const humanDraft of [false,
       let warnings = 0; page.on("dialog", async (dialog) => { warnings++; await dialog.dismiss(); });
       if (humanDraft) {
         await expect(later).toBeChecked(); await expect(pending).toBeVisible(); await expect(region.locator("input[type=checkbox]:checked")).toHaveCount(2);
-        await page.getByRole("link", { name: "ホーム", exact: true }).click(); expect(warnings).toBe(1); await expect(page).toHaveURL(new RegExp(`/documents/${documentId}$`));
+        await openWorkspaceNav(page); await page.getByRole("link", { name: "ホーム", exact: true }).click(); expect(warnings).toBe(1); await expect(page).toHaveURL(new RegExp(`/documents/${documentId}$`));
         await region.getByRole("button", { name: "関連を保存", exact: true }).click(); await expect(pending).toHaveCount(0); expect(patches).toBe(2);
         const committed = await (await request.get(`/api/documents/${documentId}`)).json(); expect(committed.nodeIds.sort()).toEqual([nodes[0].id, extra.id].sort()); expect(committed.content).toBe(saved.content);
       } else {
         await expect(pending).toHaveCount(0); await expect(region.locator("input[type=checkbox]:checked")).toHaveCount(1);
       }
-      await page.getByRole("link", { name: "ホーム", exact: true }).click(); await expect(page).toHaveURL(/\/workspaces\/default$/); expect(warnings).toBe(humanDraft ? 1 : 0);
+      await openWorkspaceNav(page); await page.getByRole("link", { name: "ホーム", exact: true }).click(); await expect(page).toHaveURL(/\/workspaces\/default$/); expect(warnings).toBe(humanDraft ? 1 : 0);
     } finally {
       await page.unrouteAll({ behavior: "wait" }); await otherPage?.close();
       if (documentId) await request.delete(`/api/documents/${documentId}`); for (const map of maps) await request.delete(`/api/roadmaps/${map.id}`);

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openWorkspaceNav } from "./manual-note-fixture";
 
 for (const width of [390, 1440]) test(`opted-in draft survives note navigation, restore, edit, and save at ${width}px`, async ({ page, request }, testInfo) => {
   test.setTimeout(90000);
@@ -28,7 +29,7 @@ for (const width of [390, 1440]) test(`opted-in draft survives note navigation, 
     expect((await (await request.get(firstPath)).json()).content).toBe("保存済みの本文");
 
     page.once("dialog", (dialog) => dialog.accept());
-    await page.locator(".note-navigation summary").click();
+    await openWorkspaceNav(page);
     await page.getByRole("navigation", { name: "メインメニュー" }).getByRole("link", { name: "ノート" }).click();
     await page.locator(`a[href="/workspaces/default/documents/${second.id}"]`).click();
     await expect(page).toHaveURL(new RegExp(`${second.id}$`));
@@ -37,7 +38,7 @@ for (const width of [390, 1440]) test(`opted-in draft survives note navigation, 
     await expect(secondPanel.getByText("端末下書きは無効")).toBeVisible();
     await expect(secondPanel.getByRole("heading", { name: "この端末の復元候補" })).toHaveCount(0);
 
-    await page.locator(".note-navigation summary").click();
+    await openWorkspaceNav(page);
     await page.getByRole("navigation", { name: "メインメニュー" }).getByRole("link", { name: "ノート" }).click();
     await page.locator(`a[href="/workspaces/default/documents/${first.id}"]`).click();
     await expect(page).toHaveURL(new RegExp(`${first.id}$`));
@@ -99,7 +100,7 @@ for (const width of [390, 1440]) test(`opted-in draft survives note navigation, 
     expect((await (await request.get(firstPath)).json()).content).toBe("保存済みの本文 人間の追記 続き");
     await expect(reopened.getByRole("heading", { name: "この端末の復元候補" })).toHaveCount(0);
 
-    await page.locator(".note-navigation summary").click();
+    await openWorkspaceNav(page);
     await page.getByRole("navigation", { name: "メインメニュー" }).getByRole("link", { name: "ノート" }).click();
     await page.locator(`a[href="/workspaces/default/documents/${second.id}"]`).click();
     await expect(page.getByRole("heading", { name: "次のノート" })).toBeVisible();

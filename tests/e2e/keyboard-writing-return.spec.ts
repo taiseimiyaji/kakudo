@@ -21,7 +21,7 @@ async function position(page: Page) {
     const editor = document.querySelector(".cm-content") as EditorDOM;
     const view = editor.cmTile.root.view, range = view.state.selection.main;
     const head = view.coordsAtPos(range.head, range.assoc || (range.head > range.anchor ? -1 : 1));
-    const headerBottom = document.querySelector(".note-header")!.getBoundingClientRect().bottom;
+    const headerBottom = document.querySelector(".app-topbar")!.getBoundingClientRect().bottom;
     return { anchor: range.anchor, head: range.head, length: range.to - range.from, headRect: head, headerBottom, scrollY, focused: document.activeElement === editor, height: innerHeight, scrollWidth: document.documentElement.scrollWidth };
   });
 }
@@ -105,7 +105,7 @@ test("native Tab reveals the head below the sticky header and leaves an already 
       const capture = (event: FocusEvent) => {
         if (event.target !== document.querySelector(".cm-content")) return;
         const selected = getSelection()!, head = document.createRange(); head.setStart(selected.focusNode!, selected.focusOffset); head.collapse(true); const rect = head.getBoundingClientRect();
-        (window as unknown as NativeFocusWindow).nativeWritingFocus = { scrollY, headTop: rect.top, headBottom: rect.bottom, headerBottom: document.querySelector(".note-header")!.getBoundingClientRect().bottom };
+        (window as unknown as NativeFocusWindow).nativeWritingFocus = { scrollY, headTop: rect.top, headBottom: rect.bottom, headerBottom: document.querySelector(".app-topbar")!.getBoundingClientRect().bottom };
         window.removeEventListener("focus", capture, true);
       };
       window.addEventListener("focus", capture, true);

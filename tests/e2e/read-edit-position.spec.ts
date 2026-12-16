@@ -28,7 +28,7 @@ for (const width of [390, 1440]) test(`reading position follows first edit at ${
       await expect(editor).toBeFocused();
       await expect.poll(() => page.locator(".cm-line").evaluateAll((lines, expected) => lines.some((line) => {
         const rect = line.getBoundingClientRect();
-        return rect.bottom > document.querySelector(".note-header")!.getBoundingClientRect().bottom && rect.top < innerHeight && (line.textContent ?? "").includes(expected);
+        return rect.bottom > document.querySelector(".app-topbar")!.getBoundingClientRect().bottom && rect.top < innerHeight && (line.textContent ?? "").includes(expected);
       }), scenario.expected), { message: `visible source near ${scenario.name}` }).toBe(true);
     }
     const saved = await (await request.get(`/api/documents/${document.id}`)).json();
@@ -50,7 +50,7 @@ test("a long paragraph remains editable near the read point and saves across a r
       const selection = getSelection()!, range = document.createRange();
       range.setStart(selection.focusNode!, selection.focusOffset); range.collapse(true);
       const rect = range.getBoundingClientRect();
-      return { top: rect.top, bottom: rect.bottom, header: document.querySelector(".note-header")!.getBoundingClientRect().bottom, height: innerHeight };
+      return { top: rect.top, bottom: rect.bottom, header: document.querySelector(".app-topbar")!.getBoundingClientRect().bottom, height: innerHeight };
     });
     await expect.poll(async () => { const position = await caret(); return position.top - position.header; }).toBeGreaterThan(0);
     expect((await caret()).bottom).toBeLessThan((await caret()).height);

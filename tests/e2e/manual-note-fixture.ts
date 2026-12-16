@@ -47,12 +47,21 @@ export async function openNodeAdvanced(page: Page) {
   await details.waitFor({ state: "visible" });
   if (await details.getAttribute("open") === null) await details.locator(":scope > summary").click();
 }
+export async function openWorkspaceNav(page: Page) {
+  const mobileToggle = page.locator('[data-testid="mobile-menu-toggle"]');
+  if (await mobileToggle.isVisible()) {
+    if (await mobileToggle.getAttribute("aria-expanded") !== "true") await mobileToggle.click();
+    return;
+  }
+  const desktopToggle = page.locator('[data-testid="sidebar-toggle"]');
+  if (await desktopToggle.isVisible() && await desktopToggle.getAttribute("aria-expanded") !== "true") {
+    await desktopToggle.click();
+  }
+}
 export async function openNotePanels(page: Page, tab?: NoteSidebarTab) {
-  // Open the note navigation dropdown and optionally switch the sidebar tab.
+  // Wait for note panels to mount and optionally switch the sidebar tab.
   if (!/\/documents\/[^/]+$/.test(new URL(page.url()).pathname)) return;
   await page.locator("[data-note-panel=goals]").waitFor({ state: "attached" });
-  const menu = page.locator(".note-navigation");
-  if (await menu.getAttribute("open") === null) await menu.locator(":scope > summary").click();
   if (tab) await selectNoteTab(page, tab);
 }
 export async function editNote(page: Page, tab?: NoteSidebarTab) {

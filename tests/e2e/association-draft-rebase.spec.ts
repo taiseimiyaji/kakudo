@@ -1,4 +1,4 @@
-import { openNodeAdvanced, openNotePanels, selectNoteTab } from "./manual-note-fixture";
+import { openNodeAdvanced, openNotePanels, openWorkspaceNav, selectNoteTab } from "./manual-note-fixture";
 import { test, expect } from './manual-note-fixture';
 
 for (const external of ['add', 'delete'] as const) for (const edit of ['add', 'remove'] as const) test(`confirmed ${external} retains pending association ${edit}`, async ({ page, context, request }) => {
@@ -37,11 +37,11 @@ for (const external of ['add', 'delete'] as const) for (const edit of ['add', 'r
     let saved = await (await request.get(`/api/documents/${documentId}`)).json(); expect(saved.nodeIds.sort()).toEqual(confirmedIds.sort()); expect(saved.content).toBe('保存済み本文。');
     await page.unroute(`**/api/documents/${documentId}?*`); await page.getByRole('button', { name: '保存を再試行', exact: true }).click(); await expect(page.getByText('保存済み', { exact: true })).toBeVisible();
     saved = await (await request.get(`/api/documents/${documentId}`)).json(); expect(saved.nodeIds.sort()).toEqual(confirmedIds.sort()); expect(saved.content).toBe(content); await expect(pending).toBeVisible();
-    let warnings = 0; page.on('dialog', async (dialog) => { warnings++; await dialog.dismiss(); }); await page.getByRole('link', { name: 'ホーム', exact: true }).click(); expect(warnings).toBe(1); await expect(page).toHaveURL(new RegExp(`/documents/${documentId}$`));
+    let warnings = 0; page.on('dialog', async (dialog) => { warnings++; await dialog.dismiss(); }); await openWorkspaceNav(page); await page.getByRole('link', { name: 'ホーム', exact: true }).click(); expect(warnings).toBe(1); await expect(page).toHaveURL(new RegExp(`/documents/${documentId}$`));
     await region.getByRole('button', { name: '関連を保存', exact: true }).click(); await expect(pending).toHaveCount(0);
     const expected = edit === 'add' ? [...confirmedIds, nodes[2].id] : confirmedIds.filter((id) => id !== nodes[0].id);
     saved = await (await request.get(`/api/documents/${documentId}`)).json(); expect(saved.nodeIds.sort()).toEqual(expected.sort()); expect(saved.content).toBe(content); expect(saved.document.title).toBe(title);
-    await selectNoteTab(page, 'resources'); await page.getByLabel('資料URL（必須）').fill(''); await page.getByRole('link', { name: 'ホーム', exact: true }).click(); await expect(page).toHaveURL(/\/workspaces\/default$/); expect(warnings).toBe(1);
+    await selectNoteTab(page, 'resources'); await page.getByLabel('資料URL（必須）').fill(''); await openWorkspaceNav(page); await page.getByRole('link', { name: 'ホーム', exact: true }).click(); await expect(page).toHaveURL(/\/workspaces\/default$/); expect(warnings).toBe(1);
   } finally { await page.unrouteAll({ behavior: 'wait' }); await other?.close(); if (documentId) await request.delete(`/api/documents/${documentId}`); if (mapId) await request.delete(`/api/roadmaps/${mapId}`); }
 });
 

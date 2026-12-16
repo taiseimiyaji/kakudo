@@ -38,7 +38,7 @@ export function installKeyboardReturn(view: EditorView): KeyboardReturn {
       const rect = view.coordsAtPos(range.head, range.assoc || (range.head > range.anchor ? -1 : 1));
       if (!rect || !view.dom.getClientRects().length) return null;
       const viewport = win.visualViewport;
-      const top = Math.max(viewport?.offsetTop ?? 0, main?.querySelector(".note-header")?.getBoundingClientRect().bottom ?? 0) + 4;
+      const top = Math.max(viewport?.offsetTop ?? 0, (doc.querySelector(".app-topbar") ?? main?.querySelector(".note-header"))?.getBoundingClientRect().bottom ?? 0) + 4;
       const bottom = (viewport ? viewport.offsetTop + viewport.height : win.innerHeight) - 4;
       if (bottom <= top) return null;
       return rect.top < top ? rect.top - top : rect.bottom > bottom ? rect.bottom - bottom : 0;

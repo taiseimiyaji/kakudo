@@ -1,4 +1,4 @@
-import { openNotePanels } from "./manual-note-fixture";
+import { openNotePanels, openWorkspaceNav } from "./manual-note-fixture";
 import { expect, test } from "@playwright/test";
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 640, height: 450 }, { width: 1280, height: 900 }]) {
@@ -14,8 +14,16 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 640, height: 450 }
       for (const [index, route] of routes.entries()) {
         await page.goto(route); await openNotePanels(page);
         const menu = page.getByRole("navigation", { name: "メインメニュー" });
-        await expect(menu).toBeVisible();
-        await expect(menu.locator('[aria-current="page"]')).toHaveCount(1);
+        if (viewport.width <= 960) {
+          await openWorkspaceNav(page);
+          await expect(menu).toBeVisible();
+          await expect(menu.locator('[aria-current="page"]')).toHaveCount(1);
+          await page.keyboard.press("Escape");
+          await expect(menu).toBeHidden();
+        } else {
+          await expect(menu).toBeVisible();
+          await expect(menu.locator('[aria-current="page"]')).toHaveCount(1);
+        }
         if (route.includes("roadmaps/")) await page.locator(`.react-flow__node[data-id="${node.id}"]`).click();
         if (route.endsWith("resources")) await expect(page.getByRole("heading", { name: "参考資料", exact: true })).toHaveCount(1);
         // 640 CSS px is the reflow width of a 1280px window at 200% browser zoom.

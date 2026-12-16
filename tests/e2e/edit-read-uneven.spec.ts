@@ -12,7 +12,7 @@ function markerGeometry(element: Element, marker: string) {
     if (index < 0) continue;
     const range = document.createRange(); range.setStart(text, index); range.setEnd(text, index + marker.length);
     const rect = range.getBoundingClientRect();
-    return { top: rect.top, bottom: rect.bottom, header: document.querySelector(".note-header")!.getBoundingClientRect().bottom, height: innerHeight };
+    return { top: rect.top, bottom: rect.bottom, header: document.querySelector(".app-topbar")!.getBoundingClientRect().bottom, height: innerHeight };
   }
   return null;
 }

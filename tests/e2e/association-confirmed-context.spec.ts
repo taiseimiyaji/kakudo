@@ -1,4 +1,4 @@
-import { openMapTool, openNotePanels } from "./manual-note-fixture";
+import { openMapTool, openNotePanels, openWorkspaceNav } from "./manual-note-fixture";
 import { test, expect } from './manual-note-fixture';
 import type { Page } from '@playwright/test';
 
@@ -43,7 +43,7 @@ for (const lateOldRead of [false, true]) test(`fresh confirmed links survive cac
     const pending = await region.getByText('関連の変更は未保存です。「関連を保存」で確定してください。', { exact: true }).count() > 0;
     const renderedArticles = await region.getByRole('article').count(); const secondCandidateCount = await region.getByRole('checkbox', { name: `${roadmap.title} / ${second.title}`, exact: true }).count();
     expect(pending).toBe(false); expect(renderedArticles).toBe(2); expect(secondCandidateCount).toBe(1); expect(optionReads).toBe(2);
-    let warnings = 0; page.on('dialog', async (dialog) => { warnings++; await dialog.dismiss(); }); await page.getByRole('link', { name: 'ホーム', exact: true }).click();
+    let warnings = 0; page.on('dialog', async (dialog) => { warnings++; await dialog.dismiss(); }); await openWorkspaceNav(page); await page.getByRole('link', { name: 'ホーム', exact: true }).click();
     await expect(page).toHaveURL(/\/workspaces\/default$/); expect(warnings).toBe(0);
   } finally { releaseOld(); releaseNew(); await page.unrouteAll({ behavior: 'wait' }); await secondary?.close(); if (documentId) await request.delete(`/api/documents/${documentId}`); if (mapId) await request.delete(`/api/roadmaps/${mapId}`); }
 });

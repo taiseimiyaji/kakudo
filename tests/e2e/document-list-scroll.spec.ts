@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 import { expect, test as base } from '@playwright/test';
+import { openWorkspaceNav } from './manual-note-fixture';
 import { requireE2eRunner } from '../../lib/e2e-env';
 
 const test = base.extend<{ workspace: string }>({ workspace: async ({ request }, use) => {
@@ -48,7 +49,9 @@ for (const width of [390, 1440]) test(`returning from a note restores the long l
     await expect(page.getByRole('link', { name: `${openedTitle} 追記`, exact: true })).toBeVisible();
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThanOrEqual(before - 150);
     await expect(last).toBeInViewport();
+    await openWorkspaceNav(page);
     await page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: 'ホーム', exact: true }).click();
+    await openWorkspaceNav(page);
     await page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: 'ノート', exact: true }).click();
     await expect(rows).toHaveCount(45);
     await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThanOrEqual(150);

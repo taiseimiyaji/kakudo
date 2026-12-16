@@ -1,4 +1,4 @@
-import { WorkspaceHeader } from "../../components/navigation/workspace-nav";
+import { WorkspaceShell } from "../../components/navigation/workspace-shell";
 import { QuickNoteCreate } from "../../components/editor/quick-note-create";
 import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -72,15 +72,29 @@ function WorkspaceOverview({ workspaceId }: { workspaceId: string }) {
 
   if (state.status !== "ready") {
     const title = state.status === "loading" ? "ワークスペースを読み込んでいます" : state.status === "missing" ? "ワークスペースの準備が必要です" : "ワークスペースに接続できません";
-    return <main className="workspace"><div className="page-container page-narrow"><div className="surface-card"><a href="/">← Kakudo</a><h1>{title}</h1>{state.status !== "loading" && <p className="intro">READMEの初期セットアップとデータベースの起動を確認してください。</p>}</div></div></main>;
+    return (
+      <WorkspaceShell workspaceId={workspaceId} breadcrumbs={[{ label: "ホーム" }]}>
+        <main className="workspace">
+          <div className="page-container page-narrow">
+            <div className="surface-card">
+              <h1>{title}</h1>
+              {state.status !== "loading" && <p className="intro">READMEの初期セットアップとデータベースの起動を確認してください。</p>}
+            </div>
+          </div>
+        </main>
+      </WorkspaceShell>
+    );
   }
 
   const { name, roadmaps, documents, resources, reviews, failedSections } = state.data;
   const headingTitle = name === "My Knowledge Workspace" ? "ホーム" : name;
 
   return (
-    <>
-      <WorkspaceHeader workspaceId={workspaceId} />
+    <WorkspaceShell
+      workspaceId={workspaceId}
+      breadcrumbs={[{ label: headingTitle }]}
+      actions={<button type="button" className="topbar-action-btn" onClick={() => setCreatingNote((open) => !open)}>+ 新しいノート</button>}
+    >
       <main className="workspace workspace-home">
         <section className="dashboard-top">
           <div className="page-container dashboard-top-inner">
@@ -94,7 +108,6 @@ function WorkspaceOverview({ workspaceId }: { workspaceId: string }) {
               </div>
             </div>
             <div className="dashboard-actions">
-              <button type="button" onClick={() => setCreatingNote((open) => !open)}>+ 新しいノート</button>
               <Link className="secondary-link" to="/workspaces/$workspaceId/roadmaps" params={{ workspaceId }}>学習マップを開く</Link>
             </div>
           </div>
@@ -211,6 +224,6 @@ function WorkspaceOverview({ workspaceId }: { workspaceId: string }) {
           </div>
         </div>
       </main>
-    </>
+    </WorkspaceShell>
   );
 }

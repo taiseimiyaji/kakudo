@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openWorkspaceNav } from "./manual-note-fixture";
 import type { EditorView } from "@codemirror/view";
 
 type EditorDOM = HTMLElement & { cmTile: { root: { view: EditorView } } };
@@ -26,7 +27,7 @@ for (const width of [390, 1440]) for (const lineBreak of ["LF", "CRLF"] as const
     await expect.poll(() => editor.evaluate((element) => {
       const view = (element as EditorDOM).cmTile.root.view;
       const rect = view.coordsAtPos(view.state.selection.main.head);
-      return !!rect && rect.top > document.querySelector(".note-header")!.getBoundingClientRect().bottom && rect.top < innerHeight;
+      return !!rect && rect.top > document.querySelector(".app-topbar")!.getBoundingClientRect().bottom && rect.top < innerHeight;
     })).toBe(true);
     const before = await editor.evaluate((element) => {
       const view = (element as EditorDOM).cmTile.root.view;
@@ -36,7 +37,7 @@ for (const width of [390, 1440]) for (const lineBreak of ["LF", "CRLF"] as const
     const heading = page.locator(".note-reading h2").filter({ hasText: "見出し 40" });
     await expect.poll(() => heading.evaluate((element) => {
       const rect = element.getBoundingClientRect();
-      return rect.top > document.querySelector(".note-header")!.getBoundingClientRect().bottom && rect.bottom < innerHeight;
+      return rect.top > document.querySelector(".app-topbar")!.getBoundingClientRect().bottom && rect.bottom < innerHeight;
     })).toBe(true);
     await page.getByRole("button", { name: "編集", exact: true }).click();
     await expect(editor).toBeFocused();
@@ -69,7 +70,7 @@ for (const width of [390, 1440]) for (const lineBreak of ["LF", "CRLF"] as const
             if (index < 0) continue;
             const range = document.createRange(); range.setStart(text, index); range.setEnd(text, index + marker.length);
             const rect = range.getBoundingClientRect();
-            return rect.bottom > document.querySelector(".note-header")!.getBoundingClientRect().bottom && rect.top < innerHeight;
+            return rect.bottom > document.querySelector(".app-topbar")!.getBoundingClientRect().bottom && rect.top < innerHeight;
           }
           return false;
         }, phrase)).toBe(true);
@@ -77,7 +78,7 @@ for (const width of [390, 1440]) for (const lineBreak of ["LF", "CRLF"] as const
         const element = target === "image" ? page.locator(".note-reading .markdown-preview span").filter({ hasText: "[画像: 観察図]" }) : page.locator(".note-reading p").filter({ hasText: "最後の考察を残す。" });
         await expect.poll(() => element.evaluate((node) => {
           const rect = node.getBoundingClientRect();
-          return rect.bottom > document.querySelector(".note-header")!.getBoundingClientRect().bottom && rect.top < innerHeight;
+          return rect.bottom > document.querySelector(".app-topbar")!.getBoundingClientRect().bottom && rect.top < innerHeight;
         })).toBe(true);
       }
     }
@@ -114,7 +115,7 @@ test("a pending save survives the reading switch and history revisits", async ({
     await page.getByRole("button", { name: "閲覧", exact: true }).click();
     await expect.poll(() => page.locator(".note-reading h2").filter({ hasText: "見出し 40 人間の追記" }).evaluate((element) => {
       const rect = element.getBoundingClientRect();
-      return rect.bottom > document.querySelector(".note-header")!.getBoundingClientRect().bottom && rect.top < innerHeight;
+      return rect.bottom > document.querySelector(".app-topbar")!.getBoundingClientRect().bottom && rect.top < innerHeight;
     })).toBe(true);
     expect((await (await request.get(`/api/documents/${document.id}`)).json()).content).toBe(content);
     release();
@@ -128,7 +129,8 @@ test("a pending save survives the reading switch and history revisits", async ({
       return { from: view.state.selection.main.from, to: view.state.selection.main.to, scrollY };
     });
     expect(after).toEqual(before);
-    await page.getByRole("link", { name: "← 学習マップ" }).click();
+    await openWorkspaceNav(page);
+    await page.getByRole("navigation", { name: "メインメニュー" }).getByRole("link", { name: "学習マップ", exact: true }).click();
     const checkRevisit = async () => {
       await expect(page).toHaveURL(new RegExp(`/documents/${document.id}$`));
       const editButton = page.getByRole("button", { name: "編集", exact: true });
@@ -188,12 +190,12 @@ test("reading follows the visible writing rather than an older caret", async ({ 
     });
     await expect.poll(() => page.locator(".cm-line").evaluateAll((lines) => lines.some((line) => {
       const rect = line.getBoundingClientRect();
-      return (line.textContent ?? "").includes("見出し 60") && rect.bottom > document.querySelector(".note-header")!.getBoundingClientRect().bottom && rect.top < innerHeight;
+      return (line.textContent ?? "").includes("見出し 60") && rect.bottom > document.querySelector(".app-topbar")!.getBoundingClientRect().bottom && rect.top < innerHeight;
     }))).toBe(true);
     await page.getByRole("button", { name: "閲覧", exact: true }).click();
     await expect.poll(() => page.locator(".note-reading h2").filter({ hasText: "見出し 60" }).evaluate((element) => {
       const rect = element.getBoundingClientRect();
-      return rect.bottom > document.querySelector(".note-header")!.getBoundingClientRect().bottom && rect.top < innerHeight;
+      return rect.bottom > document.querySelector(".app-topbar")!.getBoundingClientRect().bottom && rect.top < innerHeight;
     })).toBe(true);
     await page.getByRole("button", { name: "編集", exact: true }).click();
     expect(await editor.evaluate((element) => (element as EditorDOM).cmTile.root.view.state.selection.main.head)).toBe(oldCaret);

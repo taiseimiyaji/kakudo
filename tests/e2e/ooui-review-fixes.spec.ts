@@ -203,8 +203,8 @@ test("document sidebar tabs support arrow navigation and error header renders ou
 
     await page.goto("/workspaces/default/documents/00000000-0000-4000-8000-000000000000");
     await expect(page.getByRole("heading", { name: "ノートを開けません", exact: true })).toBeVisible();
-    await expect(page.locator("header.site-header")).toHaveCount(1);
-    await expect(page.locator("main header.site-header")).toHaveCount(0);
+    await expect(page.locator("header.app-topbar")).toHaveCount(1);
+    await expect(page.locator("main header.app-topbar")).toHaveCount(0);
   } finally {
     await request.delete(`/api/documents/${document.id}`);
   }

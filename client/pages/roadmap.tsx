@@ -1,4 +1,4 @@
-import { WorkspaceHeader } from "../../components/navigation/workspace-nav";
+import { WorkspaceShell } from "../../components/navigation/workspace-shell";
 import { Feedback } from "../../components/common/feedback";
 import { nextNodePosition } from "../../modules/roadmap/layout";
 import { ResourcePanel } from "../../components/resources/resource-panel";
@@ -222,8 +222,10 @@ function RoadmapSession() {
   const showConnections = activeTool === "connections";
   const showSettings = activeTool === "settings" || mapDraft.dirty || mapStatusIncomplete || (saveRecovery.blocked && saveRecovery.recovery?.attempt.target.kind === "map");
   const showNewMap = activeTool === "new-map" || mapRecovery.blocked;
-  return <>
-    <WorkspaceHeader workspaceId={workspaceId} wide title={<h1 className="header-page-title">学習マップ</h1>} />
+  const shellBreadcrumbs = detail && detail.roadmap.id === roadmapId
+    ? [{ label: "学習マップ", to: "/workspaces/$workspaceId/roadmaps" as const }, { label: detail.roadmap.title }]
+    : [{ label: "学習マップ" }];
+  return <WorkspaceShell workspaceId={workspaceId} breadcrumbs={shellBreadcrumbs}>
     <main className="map-workspace">
       {error && <div className="map-feedback"><Feedback error>{error}</Feedback></div>}
       <GraphSaveRecovery recovery={saveRecovery} onRead={() => { void readSavedGraph(); }} />
@@ -323,7 +325,7 @@ function RoadmapSession() {
         <div className="page-container page-narrow map-collection">
           <div className="collection-header">
             <div className="collection-title-group">
-              <h2>マップ一覧 <span className="count-badge">{maps.length}</span></h2>
+              <div className="collection-title-row"><h1>学習マップ</h1><span className="count-badge" aria-label={`${maps.length}件`}>{maps.length}</span></div>
               <p className="collection-subtitle">トピックの依存関係と学習目標を整理するマップを選択または作成します。</p>
             </div>
           </div>
@@ -351,5 +353,5 @@ function RoadmapSession() {
         </div>
       )}
     </main>
-  </>;
+  </WorkspaceShell>;
 }

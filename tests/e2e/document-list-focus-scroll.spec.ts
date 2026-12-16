@@ -53,7 +53,9 @@ for (const width of [390, 1440]) test(`a delayed list restores reading position 
     gate = new Promise(resolve => { release = resolve; });
     await page.goBack();
     await expect(page.getByRole('status').filter({ hasText: 'ノートを読み込んでいます…' })).toBeVisible();
-    const home = page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: 'ホーム', exact: true });
+    const home = width <= 960
+      ? page.locator('[data-testid="mobile-menu-toggle"]')
+      : page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: 'ホーム', exact: true });
     for (let i = 0; i < 8 && !await home.evaluate(element => element === document.activeElement); i++) await page.keyboard.press('Tab');
     await expect(home).toBeFocused();
     await expect(home).toBeInViewport();

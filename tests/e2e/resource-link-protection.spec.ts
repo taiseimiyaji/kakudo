@@ -36,7 +36,7 @@ test('a selected existing resource stays protected when its note panel is closed
     await page.getByRole('button', { name: '保存', exact: true }).click(); await expect(page.locator('.save-state')).toHaveText('保存済み');
     await selectNoteTab(page, 'review');
     let warned = false; page.once('dialog', async dialog => { warned = true; await dialog.dismiss(); });
-    await page.getByRole('link', { name: '← 学習マップ', exact: true }).click();
+    await page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: '学習マップ', exact: true }).click();
     expect(warned).toBe(true); await expect(page).toHaveURL(new RegExp(`/documents/${document.id}$`));
     await expect(page.locator('#tab-resources .tab-dot')).toHaveAttribute('aria-label', /未確定の変更/);
     let reloadWarned = false; page.once('dialog', async dialog => { reloadWarned = true; await dialog.dismiss(); });
@@ -49,7 +49,7 @@ test('a selected existing resource stays protected when its note panel is closed
     await selectNoteTab(page, 'resources'); await expect(panel.getByLabel('登録済み資料')).toHaveValue(resource.id);
     await panel.getByLabel('登録済み資料').selectOption('');
     await expect(page.locator('#tab-resources .tab-dot')).toHaveCount(0);
-    await page.getByRole('link', { name: '← 学習マップ', exact: true }).click(); await expect(page).toHaveURL(/\/roadmaps$/);
+    await page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: '学習マップ', exact: true }).click(); await expect(page).toHaveURL(/\/roadmaps$/);
   } finally { await request.delete(`/api/documents/${document.id}`); await request.delete(`/api/resources/${resource.id}`); }
 });
 
@@ -76,7 +76,7 @@ for (const committed of [false, true]) test(`an existing resource link remains p
     }
     await selectNoteTab(page, 'review');
     let warned = false; page.once('dialog', async dialog => { warned = true; await dialog.dismiss(); });
-    await page.getByRole('link', { name: '← 学習マップ', exact: true }).click();
+    await page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: '学習マップ', exact: true }).click();
     expect(warned).toBe(true); await expect(page).toHaveURL(new RegExp(`/documents/${document.id}$`));
     await selectNoteTab(page, 'resources'); await expect(panel.getByLabel('登録済み資料')).toHaveValue(committed ? '' : resource.id);
     release(); await page.unrouteAll({ behavior: 'wait' });
@@ -96,11 +96,11 @@ test('finishing an existing resource link cannot clear another resource form dra
     await expect(panel.getByRole('listitem').filter({ hasText: resource.title })).toBeVisible();
     await selectNoteTab(page, 'review');
     let warned = false; page.once('dialog', async dialog => { warned = true; await dialog.dismiss(); });
-    await page.getByRole('link', { name: '← 学習マップ', exact: true }).click(); expect(warned).toBe(true);
+    await page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: '学習マップ', exact: true }).click(); expect(warned).toBe(true);
     await selectNoteTab(page, 'resources'); await expect(panel.getByLabel('資料名（任意）')).toHaveValue('人間がまだ登録していない資料名');
     await panel.getByLabel('資料名（任意）').fill('');
     await expect(page.locator('#tab-resources .tab-dot')).toHaveCount(0);
-    await page.getByRole('link', { name: '← 学習マップ', exact: true }).click(); await expect(page).toHaveURL(/\/roadmaps$/);
+    await page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: '学習マップ', exact: true }).click(); await expect(page).toHaveURL(/\/roadmaps$/);
   } finally { await request.delete(`/api/documents/${document.id}`); await request.delete(`/api/resources/${resource.id}`); }
 });
 
@@ -112,10 +112,10 @@ test('finishing a different resource form preserves the existing selection guard
     await expect(panel.getByLabel('登録済み資料')).toHaveValue(resource.id);
     await selectNoteTab(page, 'review');
     let warned = false; page.once('dialog', async dialog => { warned = true; await dialog.dismiss(); });
-    await page.getByRole('link', { name: '← 学習マップ', exact: true }).click(); expect(warned).toBe(true);
+    await page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: '学習マップ', exact: true }).click(); expect(warned).toBe(true);
     await selectNoteTab(page, 'resources'); await panel.getByLabel('登録済み資料').selectOption('');
     await expect(page.locator('#tab-resources .tab-dot')).toHaveCount(0);
-    await page.getByRole('link', { name: '← 学習マップ', exact: true }).click(); await expect(page).toHaveURL(/\/roadmaps$/);
+    await page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: '学習マップ', exact: true }).click(); await expect(page).toHaveURL(/\/roadmaps$/);
   } finally { await request.delete(`/api/documents/${document.id}`); await request.delete(`/api/resources/${resource.id}`); for (const id of owned) await request.delete(`/api/resources/${id}`); }
 });
 
@@ -128,7 +128,7 @@ test('a resource form fulfilling the selected resource clears the resolved choic
     await expect(panel.getByLabel('資料名（任意）')).toHaveValue(''); await expect(panel.getByLabel('登録済み資料')).toHaveValue('');
     await expect(page.locator('#tab-resources .tab-dot')).toHaveCount(0);
     const linked = await (await request.get(`/api/documents/${document.id}/resources`)).json(); expect(linked.resources.map((item: { id: string }) => item.id)).toEqual([resource.id]);
-    await page.getByRole('link', { name: '← 学習マップ', exact: true }).click(); await expect(page).toHaveURL(/\/roadmaps$/);
+    await page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: '学習マップ', exact: true }).click(); await expect(page).toHaveURL(/\/roadmaps$/);
   } finally { await request.delete(`/api/documents/${document.id}`); await request.delete(`/api/resources/${resource.id}`); }
 });
 
@@ -142,12 +142,12 @@ test('failed refresh retains a selection until validated GET confirms the same r
     await expect(panel.getByLabel('登録済み資料')).toHaveValue(resource.id); await expect(panel.getByLabel('資料名（任意）')).toHaveValue('');
     await selectNoteTab(page, 'review');
     let warned = false; page.once('dialog', async dialog => { warned = true; await dialog.dismiss(); });
-    await page.getByRole('link', { name: '← 学習マップ', exact: true }).click(); expect(warned).toBe(true);
+    await page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: '学習マップ', exact: true }).click(); expect(warned).toBe(true);
     await selectNoteTab(page, 'resources'); await page.unrouteAll({ behavior: 'wait' });
     await panel.getByRole('button', { name: '資料を再読み込み', exact: true }).click();
     await expect(panel.getByRole('listitem').filter({ hasText: resource.title })).toBeVisible(); await expect(panel.getByLabel('登録済み資料')).toHaveValue('');
     await expect(page.locator('#tab-resources .tab-dot')).toHaveCount(0);
-    await page.getByRole('link', { name: '← 学習マップ', exact: true }).click(); await expect(page).toHaveURL(/\/roadmaps$/);
+    await page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: '学習マップ', exact: true }).click(); await expect(page).toHaveURL(/\/roadmaps$/);
   } finally { await page.unrouteAll({ behavior: 'wait' }); await request.delete(`/api/documents/${document.id}`); await request.delete(`/api/resources/${resource.id}`); for (const id of owned) await request.delete(`/api/resources/${id}`); }
 });
 
@@ -163,11 +163,11 @@ test('a known failed existing link retains the selected choice until explicit re
     await expect(panel.getByLabel('登録済み資料')).toHaveValue(resource.id); expect(posts).toBe(1);
     await selectNoteTab(page, 'review');
     let warned = false; page.once('dialog', async dialog => { warned = true; await dialog.dismiss(); });
-    await page.getByRole('link', { name: '← 学習マップ', exact: true }).click(); expect(warned).toBe(true);
+    await page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: '学習マップ', exact: true }).click(); expect(warned).toBe(true);
     await selectNoteTab(page, 'resources'); await panel.getByRole('button', { name: '資料を関連付け', exact: true }).click();
     await expect(panel.getByRole('listitem').filter({ hasText: resource.title })).toBeVisible(); await expect(panel.getByLabel('登録済み資料')).toHaveValue(''); expect(posts).toBe(2);
     await expect(page.locator('#tab-resources .tab-dot')).toHaveCount(0);
-    await page.getByRole('link', { name: '← 学習マップ', exact: true }).click(); await expect(page).toHaveURL(/\/roadmaps$/);
+    await page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: '学習マップ', exact: true }).click(); await expect(page).toHaveURL(/\/roadmaps$/);
   } finally { await page.unrouteAll({ behavior: 'wait' }); await request.delete(`/api/documents/${document.id}`); await request.delete(`/api/resources/${resource.id}`); }
 });
 
