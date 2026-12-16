@@ -24,12 +24,12 @@ test("lightweight topic registration, relation editing, deterministic auto-layou
     await expect(page.getByLabel("学習項目名（必須）", { exact: true })).toHaveValue("Authentication");
 
     const relationSelect = page.getByLabel("前提・親トピック（任意）");
-    await relationSelect.selectOption({ label: "前提: Authentication" });
+    await relationSelect.selectOption({ label: "前提: Authentication → 新規項目" });
     await quickInput.fill("OAuth");
     await quickInput.press("Enter");
     await expect(page.getByLabel("学習項目名（必須）", { exact: true })).toHaveValue("OAuth");
 
-    await relationSelect.selectOption({ label: "前提: OAuth" });
+    await relationSelect.selectOption({ label: "前提: OAuth → 新規項目" });
     await quickInput.fill("PKCE");
     await quickInput.press("Enter");
     await expect(page.getByLabel("学習項目名（必須）", { exact: true })).toHaveValue("PKCE");
@@ -61,6 +61,20 @@ test("lightweight topic registration, relation editing, deterministic auto-layou
     await expect(page.locator(".learning-card").filter({ hasText: "Redis" })).toHaveAttribute("data-focus-role", "related");
     await expect(page.locator(".canvas-focus-bar")).toContainText("前提 1 · 後続 1 · 関連 1");
 
+    // Legend and direction-accurate labels in canvas & inspector (never inverted "先に学ぶ").
+    const legend = page.getByRole("group", { name: "関係の凡例" });
+    await expect(legend).toContainText("前提 → 次");
+    await expect(legend).toContainText("親 → 子");
+    await expect(legend).toContainText("関連");
+    await expect(page.locator('.roadmap-edge-label[data-edge-type="PREREQUISITE"]').first()).toHaveText("前提 → 次");
+    await expect(page.locator('.roadmap-edge-label[data-edge-type="RELATED"]').first()).toHaveText("関連");
+    await expect(page.locator('.react-flow__edge.edge-prerequisite .react-flow__edge-path').first()).toHaveAttribute("marker-end", /kakudo-arrow-prereq-/);
+    await expect(page.locator('.react-flow__edge.edge-related .react-flow__edge-path').first()).toHaveAttribute("marker-start", /kakudo-dot-related-/);
+    await expect(page.locator('.react-flow__edge.edge-related .react-flow__edge-path').first()).toHaveAttribute("marker-end", /kakudo-dot-related-/);
+    await expect(relations.locator('[data-relation-role="incoming"]')).toContainText("前提");
+    await expect(relations.locator('[data-relation-role="outgoing"]')).toContainText("次のステップ");
+    await expect(relations.locator('[data-relation-role="outgoing"]')).not.toContainText("先に学ぶ");
+
     // Verify LR auto-layout order: Authentication.x < OAuth.x < PKCE.x.
     await page.getByRole("button", { name: "全体を表示", exact: true }).click();
     await page.waitForTimeout(260);
@@ -70,9 +84,10 @@ test("lightweight topic registration, relation editing, deterministic auto-layou
     expect(authLR.x).toBeLessThan(oauthLR.x);
     expect(oauthLR.x).toBeLessThan(pkceLR.x);
 
-    // Switch to TB (top-to-bottom) flow and verify vertical rank order.
+    // Switch to TB (top-to-bottom) flow and verify vertical rank order and downward labels.
     await page.getByRole("button", { name: "縦（上→下）", exact: true }).click();
     await expect(page.locator(".flow-canvas")).toHaveAttribute("data-layout-direction", "TB");
+    await expect(page.locator('.roadmap-edge-label[data-edge-type="PREREQUISITE"]').first()).toHaveText("前提 ↓ 次");
     await page.waitForTimeout(300);
     const authTB = await cardBox(page, "Authentication");
     const oauthTB = await cardBox(page, "OAuth");

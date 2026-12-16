@@ -30,6 +30,8 @@ export type RoutedEdge = {
   sourceSide: EdgeSide;
   targetSide: EdgeSide;
   cyclicFallback: boolean;
+  /** Non-zero when a same-side bypass arc is used to avoid intermediate cards. */
+  arcOffset?: number;
 };
 
 export type IsolatedArea = {
@@ -506,17 +508,76 @@ function layoutComponent(
   };
 }
 
-function chooseRelatedSides(source: PositionedNode, target: PositionedNode): { sourceSide: EdgeSide; targetSide: EdgeSide } {
+function hasIntermediateNode(
+  source: PositionedNode,
+  target: PositionedNode,
+  allNodes: Map<string, PositionedNode>,
+  axis: "horizontal" | "vertical",
+): boolean {
+  const minX = Math.min(source.x, target.x);
+  const maxX = Math.max(source.x + source.width, target.x + target.width);
+  const minY = Math.min(source.y, target.y);
+  const maxY = Math.max(source.y + source.height, target.y + target.height);
+
+  for (const candidate of allNodes.values()) {
+    if (candidate.id === source.id || candidate.id === target.id) continue;
+    if (axis === "vertical") {
+      const sameCol =
+        candidate.x < Math.max(source.x + source.width, target.x + target.width) &&
+        candidate.x + candidate.width > Math.min(source.x, target.x);
+      const betweenY = candidate.y + candidate.height > minY + source.height && candidate.y < maxY - target.height;
+      if (sameCol && betweenY) return true;
+    } else {
+      const sameRow =
+        candidate.y < Math.max(source.y + source.height, target.y + target.height) &&
+        candidate.y + candidate.height > Math.min(source.y, target.y);
+      const betweenX = candidate.x + candidate.width > minX + source.width && candidate.x < maxX - target.width;
+      if (sameRow && betweenX) return true;
+    }
+  }
+  return false;
+}
+
+function chooseRelatedSides(
+  source: PositionedNode,
+  target: PositionedNode,
+  allNodes: Map<string, PositionedNode>,
+  direction: LayoutDirection,
+): { sourceSide: EdgeSide; targetSide: EdgeSide; arcOffset?: number } {
   const sx = source.x + source.width / 2;
   const sy = source.y + source.height / 2;
   const tx = target.x + target.width / 2;
   const ty = target.y + target.height / 2;
   const dx = tx - sx;
   const dy = ty - sy;
-  if (Math.abs(dx) >= Math.abs(dy)) {
+
+  const sameColumn = Math.abs(dx) < LAYOUT_METRICS.nodeWidth * 0.6;
+  const sameRow = Math.abs(dy) < LAYOUT_METRICS.nodeHeight * 0.6;
+
+  if (sameColumn) {
+    if (hasIntermediateNode(source, target, allNodes, "vertical")) {
+      return { sourceSide: "right", targetSide: "right", arcOffset: 54 };
+    }
+    return dy >= 0 ? { sourceSide: "bottom", targetSide: "top" } : { sourceSide: "top", targetSide: "bottom" };
+  }
+
+  if (sameRow) {
+    if (hasIntermediateNode(source, target, allNodes, "horizontal")) {
+      return { sourceSide: "top", targetSide: "top", arcOffset: 48 };
+    }
     return dx >= 0 ? { sourceSide: "right", targetSide: "left" } : { sourceSide: "left", targetSide: "right" };
   }
-  return dy >= 0 ? { sourceSide: "bottom", targetSide: "top" } : { sourceSide: "top", targetSide: "bottom" };
+
+  // Diagonal related link: leave via the cross-axis side so it avoids competing
+  // with the main hierarchical corridor (`right->left` in LR, `bottom->top` in TB).
+  if (direction === "LR") {
+    const sourceSide: EdgeSide = dy >= 0 ? "bottom" : "top";
+    const targetSide: EdgeSide = dx >= 0 ? "left" : "right";
+    return { sourceSide, targetSide };
+  }
+  const sourceSide: EdgeSide = dx >= 0 ? "right" : "left";
+  const targetSide: EdgeSide = dy >= 0 ? "top" : "bottom";
+  return { sourceSide, targetSide };
 }
 
 /**
@@ -712,8 +773,8 @@ export function computeAutoLayout(
         });
       }
     } else {
-      const { sourceSide, targetSide } = chooseRelatedSides(source, target);
-      routedEdges.set(edge.id, { id: edge.id, sourceSide, targetSide, cyclicFallback: false });
+      const { sourceSide, targetSide, arcOffset } = chooseRelatedSides(source, target, positioned, direction);
+      routedEdges.set(edge.id, { id: edge.id, sourceSide, targetSide, cyclicFallback: false, ...(arcOffset ? { arcOffset } : {}) });
     }
   }
 

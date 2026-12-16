@@ -524,17 +524,17 @@ function RoadmapSession() {
                       onChange={(event) => setQuickRelation(event.target.value)}
                     >
                       <option value="">なし（独立トピックとして追加）</option>
-                      <optgroup label="前提（先に学ぶトピック）">
+                      <optgroup label="前提トピック（選択項目 → 新規項目）">
                         {sortedNodesForSelect.map((item) => (
                           <option key={`pre:${item.id}`} value={`PREREQUISITE:${item.id}`}>
-                            前提: {item.title}
+                            前提: {item.title} → 新規項目
                           </option>
                         ))}
                       </optgroup>
-                      <optgroup label="親トピックの配下">
+                      <optgroup label="親トピック（親 → 新規項目）">
                         {sortedNodesForSelect.map((item) => (
                           <option key={`par:${item.id}`} value={`PARENT:${item.id}`}>
-                            親: {item.title}
+                            親: {item.title} → 新規項目
                           </option>
                         ))}
                       </optgroup>

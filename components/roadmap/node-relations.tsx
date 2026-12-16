@@ -1,10 +1,22 @@
 import { useMemo, useState } from "react";
-import { label } from "../../client/labels";
 import { isHierarchicalEdge, wouldCreateHierarchicalCycle } from "../../modules/roadmap/layout";
 import type { LearningNode, RoadmapDetail, RoadmapEdge } from "../../shared/roadmap";
 
 type AddMode = "none" | "prereq" | "next" | "related";
 type HierarchicalType = "PREREQUISITE" | "PARENT";
+type GroupRole = "incoming" | "outgoing" | "related";
+
+function badgeForRole(role: GroupRole, type: RoadmapEdge["type"]): string {
+  if (role === "incoming") return type === "PARENT" ? "親トピック" : "前提";
+  if (role === "outgoing") return type === "PARENT" ? "子トピック" : "次のステップ";
+  return "関連";
+}
+
+function removeLabelForRole(role: GroupRole, type: RoadmapEdge["type"], otherTitle: string): string {
+  if (role === "incoming") return `${otherTitle} からの${type === "PARENT" ? "親トピック" : "前提"}を解除`;
+  if (role === "outgoing") return `${otherTitle} への${type === "PARENT" ? "子トピック" : "次のステップ"}を解除`;
+  return `${otherTitle} との関連を解除`;
+}
 
 export function NodeRelations({
   node,
@@ -151,16 +163,26 @@ export function NodeRelations({
         <div className="relation-picker" role="region" aria-label="追加するトピックを選択">
           <div className="relation-picker-head">
             <span className="relation-picker-title">
-              {mode === "prereq"
-                ? `「${node.title}」の前に学ぶトピック`
-                : mode === "next"
-                ? `「${node.title}」の次に学ぶトピック`
-                : `「${node.title}」と関連づけるトピック`}
+              {mode === "prereq" ? "前提を追加" : mode === "next" ? "次のトピックを追加" : "関連トピックを追加"}
             </span>
-            <button type="button" className="secondary compact-btn" onClick={() => { setMode("none"); setQuery(""); }}>
+            <button
+              type="button"
+              className="secondary compact-btn"
+              onClick={() => {
+                setMode("none");
+                setQuery("");
+              }}
+            >
               閉じる
             </button>
           </div>
+          <p className="relation-direction-preview">
+            {mode === "prereq"
+              ? `選んだトピック → ${node.title}`
+              : mode === "next"
+              ? `${node.title} → 選んだトピック`
+              : `${node.title} ↔ 選んだトピック（双方向・向きなし）`}
+          </p>
           {mode !== "related" && (
             <label className="relation-type-field">
               関係の種類
@@ -169,8 +191,17 @@ export function NodeRelations({
                 disabled={busy}
                 onChange={(event) => setHierarchicalType(event.target.value as HierarchicalType)}
               >
-                <option value="PREREQUISITE">先に学ぶ（前提）</option>
-                <option value="PARENT">親子関係</option>
+                {mode === "prereq" ? (
+                  <>
+                    <option value="PREREQUISITE">前提（選んだトピック → この項目）</option>
+                    <option value="PARENT">親トピック（選んだトピック → この項目）</option>
+                  </>
+                ) : (
+                  <>
+                    <option value="PREREQUISITE">次のステップ（この項目 → 選んだトピック）</option>
+                    <option value="PARENT">子トピック（この項目 → 選んだトピック）</option>
+                  </>
+                )}
               </select>
             </label>
           )}
@@ -191,7 +222,9 @@ export function NodeRelations({
                     type="button"
                     className="relation-candidate-btn"
                     disabled={busy}
-                    onClick={() => { void pickCandidate(candidate.id); }}
+                    onClick={() => {
+                      void pickCandidate(candidate.id);
+                    }}
                   >
                     <span className="relation-candidate-title">{candidate.title}</span>
                     <span className="relation-candidate-add">追加</span>
@@ -209,7 +242,9 @@ export function NodeRelations({
 
       <div className="relation-groups">
         <RelationGroup
-          title="前提（先に学ぶ）"
+          role="incoming"
+          title="前提（この項目より先に学ぶ）"
+          directionHint={`相手 → ${node.title}`}
           emptyText="前提トピックなし"
           items={incoming}
           busy={busy}
@@ -217,7 +252,9 @@ export function NodeRelations({
           onDeleteEdge={onDeleteEdge}
         />
         <RelationGroup
-          title="次のトピック（後続）"
+          role="outgoing"
+          title="次のトピック（この項目の後に学ぶ）"
+          directionHint={`${node.title} → 相手`}
           emptyText="後続トピックなし"
           items={outgoing}
           busy={busy}
@@ -225,7 +262,9 @@ export function NodeRelations({
           onDeleteEdge={onDeleteEdge}
         />
         <RelationGroup
-          title="関連トピック"
+          role="related"
+          title="関連トピック（双方向・参考）"
+          directionHint={`${node.title} ↔ 相手`}
           emptyText="関連トピックなし"
           items={related}
           busy={busy}
@@ -238,14 +277,18 @@ export function NodeRelations({
 }
 
 function RelationGroup({
+  role,
   title,
+  directionHint,
   emptyText,
   items,
   busy,
   onSelectNode,
   onDeleteEdge,
 }: {
+  role: GroupRole;
   title: string;
+  directionHint: string;
   emptyText: string;
   items: { edge: RoadmapEdge; other: LearningNode }[];
   busy: boolean;
@@ -253,8 +296,11 @@ function RelationGroup({
   onDeleteEdge: (id: string) => Promise<boolean>;
 }) {
   return (
-    <div className="relation-group">
-      <h3>{title}</h3>
+    <div className="relation-group" data-relation-role={role}>
+      <div className="relation-group-head">
+        <h3>{title}</h3>
+        <span className="relation-group-dir">{directionHint}</span>
+      </div>
       {items.length > 0 ? (
         <ul className="relation-chip-list">
           {items.map(({ edge, other }) => (
@@ -266,15 +312,19 @@ function RelationGroup({
                 onClick={() => onSelectNode(other.id)}
               >
                 <span className="relation-chip-title">{other.title}</span>
-                <span className="pill pill-muted relation-chip-type">{label(edge.type)}</span>
+                <span className={`pill relation-chip-type relation-chip-${edge.type.toLowerCase()}`}>
+                  {badgeForRole(role, edge.type)}
+                </span>
               </button>
               <button
                 type="button"
                 className="relation-chip-remove"
-                aria-label={`${other.title} との${label(edge.type)}を解除`}
+                aria-label={removeLabelForRole(role, edge.type, other.title)}
                 title="関係を解除"
                 disabled={busy}
-                onClick={() => { void onDeleteEdge(edge.id); }}
+                onClick={() => {
+                  void onDeleteEdge(edge.id);
+                }}
               >
                 ×
               </button>

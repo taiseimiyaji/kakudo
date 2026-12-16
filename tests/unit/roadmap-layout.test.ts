@@ -123,6 +123,36 @@ describe("computeAutoLayout", () => {
     assertZeroOverlap(withRelated);
   });
 
+  it("routes RELATED edges cleanly around intermediate nodes and avoids the primary corridor", () => {
+    // 3 siblings in the same column in LR: top (A), middle (B), bottom (C) under root R.
+    const nodes: LayoutNodeInput[] = [
+      { id: "r", title: "Root" },
+      { id: "a", title: "A" },
+      { id: "b", title: "B" },
+      { id: "c", title: "C" },
+      { id: "d", title: "D" },
+    ];
+    const edges: LayoutEdgeInput[] = [
+      { id: "h1", sourceId: "r", targetId: "a", type: "PREREQUISITE" },
+      { id: "h2", sourceId: "r", targetId: "b", type: "PREREQUISITE" },
+      { id: "h3", sourceId: "r", targetId: "c", type: "PREREQUISITE" },
+      { id: "h4", sourceId: "b", targetId: "d", type: "PREREQUISITE" },
+      // Same-column with B in between -> bypass arc on right->right
+      { id: "rel-skip-col", sourceId: "a", targetId: "c", type: "RELATED" },
+      // Same-column adjacent -> direct bottom->top
+      { id: "rel-adj-col", sourceId: "a", targetId: "b", type: "RELATED" },
+      // Same-row with B in between -> bypass arc on top->top
+      { id: "rel-skip-row", sourceId: "r", targetId: "d", type: "RELATED" },
+    ];
+    const lr = computeAutoLayout(nodes, edges, "LR");
+    expect(lr.edges.get("rel-skip-col")).toMatchObject({ sourceSide: "right", targetSide: "right" });
+    expect(lr.edges.get("rel-skip-col")?.arcOffset).toBeGreaterThan(0);
+    expect(lr.edges.get("rel-adj-col")).toMatchObject({ sourceSide: "bottom", targetSide: "top" });
+    expect(lr.edges.get("rel-skip-row")).toMatchObject({ sourceSide: "top", targetSide: "top" });
+    expect(lr.edges.get("rel-skip-row")?.arcOffset).toBeGreaterThan(0);
+    assertZeroOverlap(lr);
+  });
+
   it("arranges isolated-only maps (including 24-node grids) cleanly with zero overlaps", () => {
     const nodes = Array.from({ length: 24 }, (_, i) => ({ id: `n${i}`, title: `Topic ${i}` }));
     for (const direction of ["LR", "TB"] as const) {

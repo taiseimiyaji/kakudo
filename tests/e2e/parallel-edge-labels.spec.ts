@@ -75,7 +75,7 @@ test("removing parallel relations returns to single-edge display without losing 
     const transform = await view(page);
 
     const relations = page.getByRole("region", { name: "トピックの関係" });
-    await relations.getByRole("button", { name: "接続先トピック との親子関係を解除" }).click();
+    await relations.getByRole("button", { name: "接続先トピック への子トピックを解除" }).click();
     await expect(page.locator(".map-layout")).toHaveAttribute("aria-busy", "false");
     await relations.getByRole("button", { name: "接続先トピック との関連を解除" }).click();
     await expect(page.locator(".map-layout")).toHaveAttribute("aria-busy", "false");
@@ -84,7 +84,7 @@ test("removing parallel relations returns to single-edge display without losing 
     await expect(page.getByLabel("マップの説明（任意）")).toHaveValue("保持する説明");
     expect(await view(page)).toBe(transform);
     await expect(page.locator(".parallel-edge-label")).toHaveCount(0);
-    await expect(page.locator(".react-flow__edge-text")).toHaveCount(1);
+    await expect(page.locator(".roadmap-edge-label")).toHaveCount(1);
     const current = await (await request.get(`/api/roadmaps/${roadmap.id}`)).json();
     expect(current.edges).toEqual([original]);
   } finally {

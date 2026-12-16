@@ -4,7 +4,6 @@ import {
   ConnectionMode,
   Controls,
   Handle,
-  MarkerType,
   Position,
   ReactFlow,
   useReactFlow,
@@ -18,11 +17,10 @@ import {
   computeAutoLayout,
   computeNextStudyCandidates,
   computeSelectionFocus,
-  isHierarchicalEdge,
   type LayoutDirection,
 } from "../../modules/roadmap/layout";
-import { edgeSides, type EdgeSide, type RoadmapDetail } from "../../shared/roadmap";
-import { ParallelEdge, type ParallelFlowEdge } from "./parallel-edge";
+import { edgeSides, type EdgeSide, type RoadmapDetail, type RoadmapEdge } from "../../shared/roadmap";
+import { ParallelEdge, RoadmapEdgeDefs, type ParallelFlowEdge } from "./parallel-edge";
 
 const handlePositions: Record<EdgeSide, Position> = {
   top: Position.Top,
@@ -54,6 +52,12 @@ const focusRoleLabels: Record<Exclude<FocusRole, "none" | "selected" | "dimmed">
   downstream: "後続",
   related: "関連",
 };
+
+function edgeShortLabel(type: RoadmapEdge["type"], direction: LayoutDirection): string {
+  if (type === "PREREQUISITE") return direction === "TB" ? "前提 ↓ 次" : "前提 → 次";
+  if (type === "PARENT") return direction === "TB" ? "親 ↓ 子" : "親 → 子";
+  return "関連";
+}
 
 function LearningCard({ data }: NodeProps<Node<LearningCardData, "learning">>) {
   const showRole = data.focusRole === "upstream" || data.focusRole === "downstream" || data.focusRole === "related";
@@ -118,7 +122,7 @@ const nodeTypes = {
 };
 
 const edgeRenderers = {
-  parallel: ParallelEdge,
+  roadmap: ParallelEdge,
 };
 
 function ViewportSync({
@@ -260,26 +264,39 @@ export function MapCanvas({
       const routed = layout.edges.get(edge.id);
       const slot = slots.get(edge.id)!;
       const relation = label(edge.type);
-      const route = `${titles.get(edge.sourceId) ?? ""} → ${titles.get(edge.targetId) ?? ""}`;
+      const shortLabel = edgeShortLabel(edge.type, direction);
       const isRelated = edge.type === "RELATED";
+      const sourceTitle = titles.get(edge.sourceId) ?? "";
+      const targetTitle = titles.get(edge.targetId) ?? "";
+      const route = isRelated ? `${sourceTitle} ↔ ${targetTitle}` : `${sourceTitle} → ${targetTitle}`;
       const highlighted = focus ? focus.highlightedEdgeIds.has(edge.id) : false;
       const dimmed = focus ? !highlighted : false;
 
-      const stroke = highlighted
-        ? edge.type === "PARENT"
-          ? "#0ea5e9"
-          : "#0284c7"
-        : isRelated
-        ? "#94a3b8"
-        : edge.type === "PARENT"
-        ? "#94a3b8"
-        : "#64748b";
-      const strokeWidth = highlighted ? 2.4 : isRelated ? 1.5 : 1.75;
-      const opacity = dimmed ? 0.16 : isRelated && !highlighted ? 0.58 : 1;
+      const stroke =
+        edge.type === "PREREQUISITE"
+          ? highlighted
+            ? "#0284c7"
+            : dimmed
+            ? "#cbd5e1"
+            : "#334155"
+          : edge.type === "PARENT"
+          ? highlighted
+            ? "#4f46e5"
+            : dimmed
+            ? "#c7d2fe"
+            : "#6366f1"
+          : highlighted
+          ? "#0f766e"
+          : dimmed
+          ? "#99f6e4"
+          : "#0d9488";
+
+      const strokeWidth = highlighted ? 2.8 : edge.type === "PREREQUISITE" ? 2.2 : edge.type === "PARENT" ? 2 : 1.9;
+      const opacity = dimmed ? 0.22 : isRelated && !highlighted ? 0.8 : 1;
 
       const classNames = [
         slot.count > 1 ? "parallel-connection" : "",
-        isRelated ? "edge-related" : "edge-hierarchical",
+        isRelated ? "edge-related" : edge.type === "PARENT" ? "edge-parent" : "edge-prerequisite",
         highlighted ? "edge-highlighted" : "",
         dimmed ? "edge-dimmed" : "",
       ]
@@ -292,33 +309,27 @@ export function MapCanvas({
         target: edge.targetId,
         sourceHandle: routed?.sourceSide ?? (direction === "LR" ? "right" : "bottom"),
         targetHandle: routed?.targetSide ?? (direction === "LR" ? "left" : "top"),
-        type: slot.count > 1 ? "parallel" : "default",
+        type: "roadmap",
         className: classNames || undefined,
-        label: slot.count > 1 || !isRelated || highlighted ? relation : undefined,
-        labelStyle: {
-          fill: highlighted ? "#0369a1" : "#64748b",
-          fontSize: 11,
-          fontWeight: highlighted ? 700 : 600,
-          opacity: dimmed ? 0.2 : 1,
+        data: {
+          ...slot,
+          edgeType: edge.type,
+          route,
+          relation,
+          shortLabel,
+          highlighted,
+          dimmed,
+          arcOffset: routed?.arcOffset,
         },
-        labelBgStyle: {
-          fill: highlighted ? "#eff6ff" : "#ffffff",
-          fillOpacity: dimmed ? 0.25 : 0.92,
-        },
-        labelBgPadding: [6, 3] as [number, number],
-        labelBgBorderRadius: 6,
-        data: { ...slot, route, relation, highlighted, dimmed },
         ariaLabel: `${route}（${relation}）`,
         selectable: false,
         focusable: false,
-        markerEnd: isHierarchicalEdge(edge.type)
-          ? { type: MarkerType.ArrowClosed, color: stroke, width: 16, height: 16 }
-          : undefined,
+        zIndex: highlighted ? 10 : isRelated ? 1 : 3,
         style: {
           stroke,
           strokeWidth,
           opacity,
-          ...(isRelated ? { strokeDasharray: "5 5" } : {}),
+          ...(isRelated ? { strokeDasharray: "6 5", strokeLinecap: "round" } : {}),
         },
       };
     });
@@ -335,12 +346,13 @@ export function MapCanvas({
         const target = event.target;
         if (!(target instanceof HTMLElement) || !target.classList.contains("react-flow__node")) return;
         if (!["Enter", " ", "Escape"].includes(event.key)) return;
-        // Parent owns node/details selection and confirms before discarding unsaved edits.
         event.preventDefault();
         event.stopPropagation();
         if (!busy) onSelect(event.key === "Escape" ? undefined : target.dataset.id);
       }}
     >
+      <RoadmapEdgeDefs />
+
       {focus && selectedNode && (
         <div className="canvas-focus-bar" role="status" aria-live="polite">
           <span className="canvas-focus-summary">
@@ -350,19 +362,10 @@ export function MapCanvas({
             </span>
           </span>
           <span className="canvas-focus-actions">
-            <button
-              type="button"
-              className="secondary compact-btn"
-              onClick={() => onFocusSelected(selectedNode.id)}
-            >
+            <button type="button" className="secondary compact-btn" onClick={() => onFocusSelected(selectedNode.id)}>
               選択中を表示
             </button>
-            <button
-              type="button"
-              className="secondary compact-btn"
-              disabled={busy}
-              onClick={() => onSelect(undefined)}
-            >
+            <button type="button" className="secondary compact-btn" disabled={busy} onClick={() => onSelect(undefined)}>
               選択解除
             </button>
           </span>
@@ -422,7 +425,30 @@ export function MapCanvas({
       </ReactFlow>
 
       <div className="canvas-footer-strip">
-        <p className="canvas-hint">項目をクリックして詳細・関係・ノートを編集 · 配置は自動整列</p>
+        <div className="canvas-edge-legend" role="group" aria-label="関係の凡例">
+          <span className="edge-legend-item">
+            <svg width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+              <line x1="1" y1="6" x2="18" y2="6" stroke="#334155" strokeWidth="2.2" />
+              <path d="M 15 1.5 L 25 6 L 15 10.5 L 17.5 6 Z" fill="#334155" />
+            </svg>
+            <span>前提 → 次</span>
+          </span>
+          <span className="edge-legend-item">
+            <svg width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+              <line x1="1" y1="6" x2="16" y2="6" stroke="#6366f1" strokeWidth="2" />
+              <path d="M 15 2 L 24 6 L 15 10 Z" fill="#ffffff" stroke="#6366f1" strokeWidth="1.8" strokeLinejoin="round" />
+            </svg>
+            <span>親 → 子</span>
+          </span>
+          <span className="edge-legend-item">
+            <svg width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+              <line x1="5" y1="6" x2="21" y2="6" stroke="#0d9488" strokeWidth="2" strokeDasharray="4 3" />
+              <circle cx="4" cy="6" r="2.6" fill="#ffffff" stroke="#0d9488" strokeWidth="1.8" />
+              <circle cx="22" cy="6" r="2.6" fill="#ffffff" stroke="#0d9488" strokeWidth="1.8" />
+            </svg>
+            <span>関連</span>
+          </span>
+        </div>
         {nextCandidates.size > 0 && (
           <span className="canvas-legend" aria-label="次の学習候補の件数">
             <span className="legend-dot" aria-hidden="true" />
