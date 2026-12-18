@@ -64,7 +64,7 @@ test('a navigation choice during a slow history read is not scrolled away', asyn
     await page.route(`**${path}?*`, async route => { if (route.request().method() === 'GET') await gate; await route.continue(); });
     await page.goForward();
     await expect(page.getByRole('status').filter({ hasText: '読み込み中…' })).toBeVisible();
-    const menu = page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: 'ホーム', exact: true });
+    const menu = page.locator('[data-testid="mobile-menu-toggle"]');
     await menu.focus();
     await expect(menu).toBeFocused();
     release();

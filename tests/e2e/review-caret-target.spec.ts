@@ -36,7 +36,7 @@ test('finding navigation moves the caret once and preserves Undo-restored input 
       await expect(editor).toContainText('C【自分で続けた】ookieを使うのでSession認証は安全である。');
       await editor.press('ControlOrMeta+z'); await expect(page.locator('.review-highlight')).toHaveText(target);
       const rect = await page.locator('.review-highlight').boundingBox();
-      const header = await page.locator('.note-header').boundingBox();
+      const header = await page.locator('.app-topbar').boundingBox();
       expect(rect!.y).toBeGreaterThan(header!.y + header!.height); expect(rect!.y).toBeLessThan(844);
     }
     expect(writes).toBe(0);

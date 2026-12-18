@@ -30,7 +30,7 @@ async function visibleMatchAndControls(page: Page, editor: Locator) {
     const view = (e as EditorDOM).cmTile.root.view;
     const rect = view.coordsAtPos(view.state.selection.main.head);
     const panel = document.querySelector('.note-search')!.getBoundingClientRect();
-    const header = document.querySelector('.note-header')!.getBoundingClientRect();
+    const header = document.querySelector('.app-topbar')!.getBoundingClientRect();
     return !!rect && rect.top >= panel.bottom && rect.bottom <= innerHeight && panel.top >= header.bottom && panel.bottom < innerHeight && document.documentElement.scrollWidth <= innerWidth;
   })).toBe(true);
   await expect(page.getByLabel('本文の検索語')).toBeFocused();

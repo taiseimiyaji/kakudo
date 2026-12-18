@@ -1,4 +1,4 @@
-import { WorkspaceHeader } from "../../components/navigation/workspace-nav";
+import { WorkspaceShell } from "../../components/navigation/workspace-shell";
 import { Feedback } from "../../components/common/feedback";
 import { ResourcePanel } from "../../components/resources/resource-panel";
 import { NodeDocuments } from "../../components/editor/node-documents";
@@ -387,10 +387,12 @@ function RoadmapSession() {
     mapStatusIncomplete ||
     (saveRecovery.blocked && saveRecovery.recovery?.attempt.target.kind === "map");
   const showNewMap = activeTool === "new-map" || mapRecovery.blocked;
+  const shellBreadcrumbs = detail && detail.roadmap.id === roadmapId
+    ? [{ label: "学習マップ", to: "/workspaces/$workspaceId/roadmaps" as const }, { label: detail.roadmap.title }]
+    : [{ label: "学習マップ" }];
 
   return (
-    <>
-      <WorkspaceHeader workspaceId={workspaceId} wide title={<h1 className="header-page-title">学習マップ</h1>} />
+    <WorkspaceShell workspaceId={workspaceId} breadcrumbs={shellBreadcrumbs}>
       <main className="map-workspace">
         {error && (
           <div className="map-feedback">
@@ -588,7 +590,6 @@ function RoadmapSession() {
                 />
               </section>
             )}
-
             {showSettings && (
               <section className="map-drawer-panel map-drawer-inline" aria-label="マップ設定">
                 <div className="map-drawer-header">
@@ -749,9 +750,10 @@ function RoadmapSession() {
           <div className="page-container page-narrow map-collection">
             <div className="collection-header">
               <div className="collection-title-group">
-                <h2>
-                  マップ一覧 <span className="count-badge">{maps.length}</span>
-                </h2>
+                <div className="collection-title-row">
+                  <h1>学習マップ</h1>
+                  <span className="count-badge" aria-label={`${maps.length}件`}>{maps.length}</span>
+                </div>
                 <p className="collection-subtitle">
                   トピックと前提・関連を登録するだけで、学ぶ順番がわかる学習マップを自動で整列します。
                 </p>
@@ -813,6 +815,6 @@ function RoadmapSession() {
           </div>
         )}
       </main>
-    </>
+    </WorkspaceShell>
   );
 }

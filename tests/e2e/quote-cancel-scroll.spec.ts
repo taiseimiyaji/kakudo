@@ -15,7 +15,7 @@ async function writingPosition(editor: Locator) {
       focused: view.hasFocus && document.activeElement === element,
       scrollY, editorScrollY: view.scrollDOM.scrollTop,
       headTop: rect?.top, headBottom: rect?.bottom,
-      headerBottom: document.querySelector('.note-header')!.getBoundingClientRect().bottom,
+      headerBottom: document.querySelector('.app-topbar')!.getBoundingClientRect().bottom,
       viewportHeight: innerHeight,
     };
   });

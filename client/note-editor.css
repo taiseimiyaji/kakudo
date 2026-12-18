@@ -19,52 +19,34 @@
   --note-active-fg: #fdfcfa;
   --note-column-width: 700px;
 
-  min-height: 100vh;
+  min-height: calc(100vh - var(--topbar-height));
   background: var(--note-paper-bg);
   color: var(--note-ink);
   padding: 0 0 72px;
 }
 
 /* --------------------------------------------------------------------------
-   Minimal Quiet Sticky Header (CLS = 0 across all save status transitions)
+   Minimal Quiet Topbar Actions (CLS = 0 across all save status transitions)
    -------------------------------------------------------------------------- */
 
-.document-workspace .note-header {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  min-height: 54px;
-  padding: 8px 24px;
-  gap: 10px;
-  background: rgba(253, 252, 250, 0.92);
-  border-bottom: 1px solid var(--note-hairline);
-  box-shadow: none;
-  backdrop-filter: blur(10px);
-}
-
-.document-workspace .note-header > a {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--note-ink-muted);
-  padding: 5px 8px;
-  border-radius: 7px;
-  white-space: nowrap;
-}
-.document-workspace .note-header > a:hover {
-  background: var(--note-pill-bg);
-  color: var(--note-ink);
-}
-
-.document-workspace .note-header h1 {
-  flex: 1;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--note-ink-subtle);
-  letter-spacing: 0.01em;
+.note-topbar-actions {
+  --note-surface: #ffffff;
+  --note-ink: #1f2328;
+  --note-ink-muted: #6b6860;
+  --note-ink-subtle: #97938a;
+  --note-hairline: #eae7e0;
+  --note-hairline-strong: #d9d5cc;
+  --note-pill-bg: #f1efe9;
+  --note-active-bg: #272a2e;
+  --note-active-fg: #fdfcfa;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
 /* Segmented Mode Switch — calm charcoal instead of loud electric blue */
-.document-workspace .mode-switch {
+.note-topbar-actions .mode-switch {
   display: inline-flex;
   gap: 2px;
   padding: 3px;
@@ -73,8 +55,8 @@
   border-radius: 9px;
 }
 
-.document-workspace .mode-switch button,
-.document-workspace .mode-switch button.secondary {
+.note-topbar-actions .mode-switch button,
+.note-topbar-actions .mode-switch button.secondary {
   min-height: 30px;
   min-width: 54px;
   padding: 3px 12px;
@@ -88,17 +70,17 @@
   transition: background-color 0.16s ease, color 0.16s ease;
 }
 
-.document-workspace .mode-switch button:hover:not(:disabled),
-.document-workspace .mode-switch button.secondary:hover:not(:disabled) {
+.note-topbar-actions .mode-switch button:hover:not(:disabled),
+.note-topbar-actions .mode-switch button.secondary:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.72);
   border-color: transparent;
   color: var(--note-ink);
 }
 
-.document-workspace .mode-switch button[aria-pressed="true"],
-.document-workspace .mode-switch button.secondary[aria-pressed="true"],
-.document-workspace .mode-switch button[aria-pressed="true"]:hover:not(:disabled),
-.document-workspace .mode-switch button.secondary[aria-pressed="true"]:hover:not(:disabled) {
+.note-topbar-actions .mode-switch button[aria-pressed="true"],
+.note-topbar-actions .mode-switch button.secondary[aria-pressed="true"],
+.note-topbar-actions .mode-switch button[aria-pressed="true"]:hover:not(:disabled),
+.note-topbar-actions .mode-switch button.secondary[aria-pressed="true"]:hover:not(:disabled) {
   background: var(--note-surface);
   border-color: var(--note-hairline);
   color: var(--note-ink);
@@ -106,7 +88,7 @@
 }
 
 /* Quiet Fixed-Footprint Save Indicator — zero width/height shift */
-.document-workspace .note-header .save-state {
+.note-topbar-actions .save-state {
   min-width: 108px;
   height: 32px;
   min-height: 32px;
@@ -123,11 +105,11 @@
   transition: color 0.2s ease, opacity 0.2s ease;
 }
 
-.document-workspace .save-state .save-label {
+.note-topbar-actions .save-state .save-label {
   transition: opacity 0.18s ease;
 }
 
-.document-workspace .save-state .save-dot {
+.note-topbar-actions .save-state .save-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -136,32 +118,32 @@
   transition: background-color 0.2s ease, opacity 0.2s ease;
 }
 
-.document-workspace .save-state[data-state="saved"] {
+.note-topbar-actions .save-state[data-state="saved"] {
   opacity: 0.78;
 }
 
-.document-workspace .save-state[data-state="pending"] {
+.note-topbar-actions .save-state[data-state="pending"] {
   color: var(--note-ink-muted);
   opacity: 1;
 }
-.document-workspace .save-state[data-state="pending"] .save-dot {
+.note-topbar-actions .save-state[data-state="pending"] .save-dot {
   background: #c98a2e;
   opacity: 0.9;
 }
 
-.document-workspace .save-state[data-state="attention"],
-.document-workspace .note-header .save-state[data-attention="true"] {
+.note-topbar-actions .save-state[data-state="attention"],
+.note-topbar-actions .save-state[data-attention="true"] {
   color: var(--danger);
   opacity: 1;
 }
-.document-workspace .save-state[data-state="attention"] .save-dot {
+.note-topbar-actions .save-state[data-state="attention"] .save-dot {
   background: #c83737;
   opacity: 1;
 }
 
 /* Quiet Header Action Buttons */
-.document-workspace .note-header > button.note-save-btn,
-.document-workspace .note-header > button.note-sidebar-toggle {
+.note-topbar-actions > button.note-save-btn,
+.note-topbar-actions > button.note-sidebar-toggle {
   min-height: 32px;
   padding: 4px 11px;
   border-radius: 7px;
@@ -172,58 +154,39 @@
   transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease;
 }
 
-.document-workspace .note-header > button.note-save-btn.secondary,
-.document-workspace .note-header > button.note-sidebar-toggle {
+.note-topbar-actions > button.note-save-btn.secondary,
+.note-topbar-actions > button.note-sidebar-toggle {
   background: transparent;
   border: 1px solid var(--note-hairline);
   color: var(--note-ink-muted);
 }
 
-.document-workspace .note-header > button.note-save-btn.secondary:hover:not(:disabled),
-.document-workspace .note-header > button.note-sidebar-toggle:hover:not(:disabled) {
+.note-topbar-actions > button.note-save-btn.secondary:hover:not(:disabled),
+.note-topbar-actions > button.note-sidebar-toggle:hover:not(:disabled) {
   background: var(--note-pill-bg);
   border-color: var(--note-hairline-strong);
   color: var(--note-ink);
 }
 
-.document-workspace .note-header > button.note-save-btn:disabled {
+.note-topbar-actions > button.note-save-btn:disabled {
   opacity: 0.45;
 }
 
-.document-workspace .note-header > button.note-save-btn.is-attention {
+.note-topbar-actions > button.note-save-btn.is-attention {
   background: var(--note-active-bg);
   border: 1px solid var(--note-active-bg);
   color: var(--note-active-fg);
   font-weight: 600;
 }
-.document-workspace .note-header > button.note-save-btn.is-attention:hover:not(:disabled) {
+.note-topbar-actions > button.note-save-btn.is-attention:hover:not(:disabled) {
   background: #111316;
   border-color: #111316;
 }
 
-.document-workspace .note-sidebar-toggle[aria-expanded="false"] {
+.note-topbar-actions > button.note-sidebar-toggle[aria-expanded="false"] {
   background: var(--note-pill-bg);
   border-color: var(--note-hairline-strong);
   color: var(--note-ink);
-}
-
-.document-workspace .note-navigation > summary {
-  min-height: 32px;
-  padding: 4px 10px;
-  border-radius: 7px;
-  border: 1px solid var(--note-hairline);
-  background: transparent;
-  color: var(--note-ink-muted);
-  font-size: 12.5px;
-  font-weight: 500;
-}
-.document-workspace .note-navigation > summary:hover {
-  background: var(--note-pill-bg);
-  border-color: var(--note-hairline-strong);
-  color: var(--note-ink);
-}
-.document-workspace .note-navigation[open] {
-  border-top-color: var(--note-hairline);
 }
 
 /* --------------------------------------------------------------------------
@@ -700,8 +663,8 @@
 @media (min-width: 1101px) {
   .document-workspace .note-layout:not(.is-split-preview):not(.is-focus-mode) .note-sidebar {
     position: sticky;
-    top: 72px;
-    max-height: calc(100vh - 88px);
+    top: calc(var(--topbar-height) + 16px);
+    max-height: calc(100vh - var(--topbar-height) - 32px);
     overflow-y: auto;
   }
 }
@@ -715,57 +678,36 @@
 }
 
 @media (max-width: 640px) {
-  .document-workspace .note-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    padding: 7px 12px;
-    gap: 6px 8px;
-    min-height: 0;
+  .note-topbar-actions {
+    gap: 5px;
   }
-  .document-workspace .note-header > a {
-    order: 1;
-    margin-right: auto;
-    font-size: 12.5px;
-    padding: 4px;
-    white-space: normal;
+  .note-topbar-actions .mode-switch {
+    padding: 2px;
+    gap: 1px;
   }
-  .document-workspace .note-header .save-state {
-    order: 2;
-    min-width: 0;
-    height: auto;
+  .note-topbar-actions .mode-switch button,
+  .note-topbar-actions .mode-switch button.secondary {
+    min-width: 38px;
     min-height: 28px;
-    padding: 2px 4px;
-    font-size: 12px;
-    white-space: normal;
-    flex-shrink: 1;
+    padding: 2px 7px;
+    font-size: 11.5px;
   }
-  .document-workspace .note-header .note-navigation {
-    order: 3;
+  .note-topbar-actions .save-state {
+    min-width: 0;
+    height: 28px;
+    min-height: 28px;
+    padding: 0 2px;
+    gap: 4px;
+    font-size: 11.5px;
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .document-workspace .note-header .note-navigation[open] {
-    order: 10;
-    flex: 1 0 100%;
-    justify-content: flex-start;
-  }
-  .document-workspace .note-header .mode-switch {
-    order: 4;
-    margin-right: auto;
-    max-width: 100%;
-  }
-  .document-workspace .note-header > button.note-sidebar-toggle {
-    order: 5;
-    min-height: 30px;
-    padding: 4px 8px;
-    font-size: 12px;
-    white-space: normal;
-  }
-  .document-workspace .note-header > button.note-save-btn {
-    order: 6;
-    min-height: 30px;
-    padding: 4px 9px;
-    font-size: 12px;
-    white-space: normal;
+  .note-topbar-actions > button.note-save-btn,
+  .note-topbar-actions > button.note-sidebar-toggle {
+    min-height: 28px;
+    padding: 3px 7px;
+    font-size: 11.5px;
   }
 
   .document-workspace .note-layout {

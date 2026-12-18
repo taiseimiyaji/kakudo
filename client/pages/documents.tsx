@@ -1,4 +1,4 @@
-import { WorkspaceHeader } from "../../components/navigation/workspace-nav";
+import { WorkspaceShell } from "../../components/navigation/workspace-shell";
 import { QuickNoteCreate } from "../../components/editor/quick-note-create";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useElementScrollRestoration, useParams } from "@tanstack/react-router";
@@ -44,20 +44,23 @@ function DocumentsList({ workspaceId }: { workspaceId: string }) {
   const trimmed = query.trim().toLowerCase();
   const visibleDocuments = trimmed ? documents.filter((doc) => doc.title.toLowerCase().includes(trimmed)) : documents;
 
-  return <>
-    <WorkspaceHeader workspaceId={workspaceId} />
-    <main className="workspace page-container">
-      <div className="collection-header">
-        <div className="collection-title-group">
-          <div className="collection-title-row"><h1>ノート</h1><span className="count-badge" aria-label={`${documents.length}件`}>{documents.length}</span></div>
-        </div>
-        <div className="collection-actions">
+  return (
+    <WorkspaceShell
+      workspaceId={workspaceId}
+      breadcrumbs={[{ label: "ノート" }]}
+      actions={<button type="button" className="topbar-action-btn" onClick={() => setCreating((open) => !open)}>+ 新しいノート</button>}
+    >
+      <main className="workspace page-container">
+        <div className="collection-header">
+          <div className="collection-title-group">
+            <div className="collection-title-row"><h1>ノート</h1><span className="count-badge" aria-label={`${documents.length}件`}>{documents.length}</span></div>
+          </div>
           {documents.length > 0 && (
-            <input className="collection-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ノート名で絞り込み…" aria-label="ノート名で絞り込み" />
+            <div className="collection-actions">
+              <input className="collection-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ノート名で絞り込み…" aria-label="ノート名で絞り込み" />
+            </div>
           )}
-          <button type="button" onClick={() => setCreating((open) => !open)}>+ 新しいノート</button>
         </div>
-      </div>
 
       <QuickNoteCreate workspaceId={workspaceId} open={creating} onClose={() => setCreating(false)} onCreated={() => setVersion((value) => value + 1)} />
 
@@ -72,6 +75,7 @@ function DocumentsList({ workspaceId }: { workspaceId: string }) {
       </div> : !error && trimmed && !visibleDocuments.length ? <div className="empty-state compact-empty"><p>「{query}」に一致するノートはありません。</p></div> : null}
 
       <ul ref={listRef} className="document-list">{visibleDocuments.map((doc) => <li key={doc.id}><Link to="/workspaces/$workspaceId/documents/$documentId" params={{ workspaceId, documentId: doc.id }} aria-describedby={`document-updated-${doc.id}`}>{doc.title}</Link><small className="document-updated" id={`document-updated-${doc.id}`}>最終更新 <time dateTime={doc.updatedAt}>{new Date(doc.updatedAt).toLocaleString("ja-JP", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZoneName: "short" })}</time></small></li>)}</ul>
-    </main>
-  </>;
+      </main>
+    </WorkspaceShell>
+  );
 }

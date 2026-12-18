@@ -234,39 +234,47 @@ test("save status transitions and IME composition cause 0px body vertical shift 
     await expect(editor).toBeVisible();
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
 
-    const measureTop = () => editor.evaluate((el) => el.getBoundingClientRect().top);
+    const measureLayout = () => page.evaluate(() => ({
+      editorTop: document.querySelector(".cm-content")!.getBoundingClientRect().top,
+      headerHeight: Math.round(document.querySelector("header.app-topbar")!.getBoundingClientRect().height),
+    }));
 
     // 1. Clean (保存済み)
     await expect(page.locator(".save-state")).toHaveText("保存済み");
-    const topClean = await measureTop();
+    const clean = await measureLayout();
+    expect(clean.headerHeight).toBe(56);
 
     // 2. IME composing (入力中 / 未保存の変更)
     await editor.click();
     await editor.press("ControlOrMeta+End");
     await editor.dispatchEvent("compositionstart");
     await editor.pressSequentially("変換中");
-    const topComposing = await measureTop();
-    expect(topComposing - topClean).toBe(0);
+    const composing = await measureLayout();
+    expect(composing.editorTop - clean.editorTop).toBe(0);
+    expect(composing.headerHeight).toBe(56);
 
     await editor.dispatchEvent("compositionend");
 
     // 3. Dirty (未保存の変更)
     await expect(page.locator(".save-state")).toHaveText("未保存の変更");
-    const topDirty = await measureTop();
-    expect(topDirty - topClean).toBe(0);
+    const dirtyState = await measureLayout();
+    expect(dirtyState.editorTop - clean.editorTop).toBe(0);
+    expect(dirtyState.headerHeight).toBe(56);
 
     // 4. Saving (保存中…)
     await page.clock.runFor(1000);
     await expect.poll(() => puts).toBe(1);
     await expect(page.locator(".save-state")).toHaveText("保存中…");
-    const topSaving = await measureTop();
-    expect(topSaving - topClean).toBe(0);
+    const savingState = await measureLayout();
+    expect(savingState.editorTop - clean.editorTop).toBe(0);
+    expect(savingState.headerHeight).toBe(56);
 
     // 5. Saved (保存済み)
     gate.release();
     await expect(page.locator(".save-state")).toHaveText("保存済み");
-    const topSaved = await measureTop();
-    expect(topSaved - topClean).toBe(0);
+    const savedState = await measureLayout();
+    expect(savedState.editorTop - clean.editorTop).toBe(0);
+    expect(savedState.headerHeight).toBe(56);
   } finally {
     gate.release();
     await page.unrouteAll({ behavior: "wait" });
@@ -351,9 +359,20 @@ test("focus sidebar toggle persists, edit/read/preview stay aligned, and 390px m
     await expect(sidebar).toBeHidden();
     await expect(page.locator(".note-layout")).toHaveClass(/is-focus-mode/);
     const focusPaperBox = await page.locator(".note-paper").boundingBox();
+    const mainBox = await page.locator("main.document-workspace").boundingBox();
     expect(focusPaperBox!.width).toBeLessThanOrEqual(720);
-    // Centered in 1280px viewport
-    expect(Math.abs(focusPaperBox!.x + focusPaperBox!.width / 2 - 640)).toBeLessThanOrEqual(16);
+    // Centered within main workspace column
+    expect(Math.abs((focusPaperBox!.x + focusPaperBox!.width / 2) - (mainBox!.x + mainBox!.width / 2))).toBeLessThanOrEqual(16);
+
+    // Collapsing the left App Shell sidebar centers the focus paper in the full 1280px viewport
+    await page.locator('[data-testid="sidebar-toggle"]').click();
+    await expect(page.locator(".app-shell")).toHaveAttribute("data-sidebar-collapsed", "true");
+    await expect.poll(async () => {
+      const box = await page.locator(".note-paper").boundingBox();
+      return Math.abs(box!.x + box!.width / 2 - 640);
+    }).toBeLessThanOrEqual(16);
+    await page.locator('[data-testid="sidebar-toggle"]').click();
+    await expect(page.locator(".app-shell")).toHaveAttribute("data-sidebar-collapsed", "false");
 
     await page.reload();
     await expect(page.locator("#note-sidebar")).toBeHidden();
@@ -374,10 +393,10 @@ test("focus sidebar toggle persists, edit/read/preview stay aligned, and 390px m
     const mobileMetrics = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
       innerWidth: window.innerWidth,
-      headerHeight: document.querySelector(".note-header")!.getBoundingClientRect().height,
+      headerHeight: Math.round(document.querySelector("header.app-topbar")!.getBoundingClientRect().height),
     }));
     expect(mobileMetrics.scrollWidth).toBeLessThanOrEqual(mobileMetrics.innerWidth);
-    expect(mobileMetrics.headerHeight).toBeLessThan(110);
+    expect(mobileMetrics.headerHeight).toBe(56);
   } finally {
     await request.delete(path);
   }

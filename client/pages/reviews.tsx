@@ -1,5 +1,5 @@
 import { label } from "../labels";
-import { WorkspaceHeader } from "../../components/navigation/workspace-nav";
+import { WorkspaceShell } from "../../components/navigation/workspace-shell";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "@tanstack/react-router";
 import { request } from "../api";
@@ -22,8 +22,7 @@ function ReviewsList({ workspaceId }: { workspaceId: string }) {
   const visibleReviews = statusFilter === "ALL" ? reviews : reviews.filter((r) => r.status === statusFilter);
   const statuses = ["COMPLETED", "RUNNING", "QUEUED", "FAILED"].filter((s) => reviews.some((r) => r.status === s));
 
-  return <>
-    <WorkspaceHeader workspaceId={workspaceId} />
+  return <WorkspaceShell workspaceId={workspaceId} breadcrumbs={[{ label: "レビュー履歴" }]}>
     <main className="workspace page-container page-narrow">
       <div className="collection-header">
         <div className="collection-title-group">
@@ -46,5 +45,5 @@ function ReviewsList({ workspaceId }: { workspaceId: string }) {
       {!loading && !error && !reviews.length && <div className="empty-state"><h2>まだレビュー履歴がありません</h2><p>ノートの画面から AI レビューを実行すると、結果がここに記録されます。</p><Link className="secondary-link" to="/workspaces/$workspaceId/documents" params={{ workspaceId }}>ノート一覧を開く →</Link></div>}
       <ul className="review-history-list">{visibleReviews.map((review) => <li key={review.id}><div className="review-history-main"><Link to="/workspaces/$workspaceId/documents/$documentId" params={{ workspaceId, documentId: review.documentId }} search={{ reviewId: review.id }}>{review.documentTitle}</Link><div className="review-history-meta"><span className="pill pill-accent">{label(review.type)}</span><span className="pill" data-status={review.status}>{label(review.status)}</span><span className="pill pill-muted">{label(review.provider)}</span><time dateTime={review.createdAt}>{new Date(review.createdAt).toLocaleString("ja-JP", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</time></div></div></li>)}</ul>
     </main>
-  </>;
+  </WorkspaceShell>;
 }

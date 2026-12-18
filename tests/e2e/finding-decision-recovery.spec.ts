@@ -1,4 +1,4 @@
-import { openNotePanels, selectNoteTab } from "./manual-note-fixture";
+import { openNotePanels, openWorkspaceNav, selectNoteTab } from "./manual-note-fixture";
 import { test as base, expect } from './manual-note-fixture';
 
 type Note = { id: string; revisionId: string; runId: string; findingId: string; content: string };
@@ -23,7 +23,7 @@ for (const [previous, desired, button] of [['OPEN', 'RESOLVED', '解決済みに
   const panel = page.getByRole('region', { name: 'レビュー', exact: true }); const row = panel.getByRole('article', { name: '論理の指摘', exact: true }); await expect(row).toHaveAttribute('data-status', previous);
   await row.getByRole('button', { name: button, exact: true }).click(); const recovery = panel.getByRole('region', { name: '指摘の更新結果の確認', exact: true }); await expect(recovery).toBeVisible(); await expect(recovery).toContainText(note.content); await expect(recovery).toContainText(note.revisionId);
   await expect(row.getByRole('button', { name: button, exact: true })).toBeDisabled(); let confirmations = 0;
-  page.on('dialog', async (dialog) => { confirmations++; await dialog.dismiss(); }); await page.getByRole('link', { name: 'ホーム', exact: true }).click(); expect(confirmations).toBe(1); await expect(page).toHaveURL(new RegExp(`/documents/${note.id}$`));
+  page.on('dialog', async (dialog) => { confirmations++; await dialog.dismiss(); }); await openWorkspaceNav(page); await page.getByRole('link', { name: 'ホーム', exact: true }).click(); expect(confirmations).toBe(1); await expect(page).toHaveURL(new RegExp(`/documents/${note.id}$`));
   await page.getByRole('button', { name: '編集', exact: true }).click(); const editor = page.getByRole('textbox', { name: 'Markdown本文' }); await editor.click(); await editor.press('ControlOrMeta+End'); await editor.pressSequentially('条件を人間が追記する。');
   await page.getByLabel('ノート名（必須）').fill('人間が未保存の名前'); await selectNoteTab(page, 'resources'); await page.getByLabel('資料URL（必須）').fill('https://example.com/my-evidence'); await page.getByLabel('資料名（任意）').fill('未登録の資料'); await selectNoteTab(page, 'review');
   await page.route(`**/api/reviews/${note.runId}?*`, (route) => { recoveryReads++; return route.continue(); });

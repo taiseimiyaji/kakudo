@@ -22,7 +22,7 @@ export function useReviewResume(requestedId: string | undefined, loadedId: strin
       if (pending.current !== intent || intent.cancelled) return;
       intent.cancelled = true; intent.stop();
       const element = heading.current; if (!element) return;
-      const header = element.closest("main")?.querySelector(".note-header")?.getBoundingClientRect().height ?? 0;
+      const header = (document.querySelector(".app-topbar") ?? element.closest("main")?.querySelector(".note-header"))?.getBoundingClientRect().height ?? 0;
       window.scrollTo({ top: window.scrollY + element.getBoundingClientRect().top - header - 16, behavior: "instant" });
       element.focus({ preventScroll: true });
     });

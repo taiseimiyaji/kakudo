@@ -14,7 +14,7 @@ async function completed(request: APIRequestContext, document: { id: string; cur
   return run.id as string;
 }
 async function landing(page: Page) {
-  return page.locator('.review-panel > h2').evaluate(element => ({ width: innerWidth, scrollY, headingTop: element.getBoundingClientRect().top, headerBottom: document.querySelector('.note-header')!.getBoundingClientRect().bottom, focused: document.activeElement === element, pageHeight: document.documentElement.scrollHeight, scrollWidth: document.documentElement.scrollWidth, guideFont: getComputedStyle(document.querySelector('.review-scope')!).fontSize }));
+  return page.locator('.review-panel > h2').evaluate(element => ({ width: innerWidth, scrollY, headingTop: element.getBoundingClientRect().top, headerBottom: document.querySelector('.app-topbar')!.getBoundingClientRect().bottom, focused: document.activeElement === element, pageHeight: document.documentElement.scrollHeight, scrollWidth: document.documentElement.scrollWidth, guideFont: getComputedStyle(document.querySelector('.review-scope')!).fontSize }));
 }
 
 for (const width of [1440, 390]) test(`explicit keyboard history resume once, quiet guidance and human Undo ${width}`, async ({ page, request }, info) => {

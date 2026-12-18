@@ -57,7 +57,7 @@ function createPanel(view: EditorView): Panel {
   return {
     dom, top: true,
     mount() {
-      const header = view.dom.closest('.document-workspace')?.querySelector('.note-header');
+      const header = view.dom.ownerDocument.querySelector('.app-topbar') ?? view.dom.closest('.document-workspace')?.querySelector('.note-header');
       if (header) {
         const offset = () => { view.dom.style.setProperty('--note-search-offset', `${header.getBoundingClientRect().height + 8}px`); };
         offset(); headerObserver = new ResizeObserver(offset); headerObserver.observe(header);

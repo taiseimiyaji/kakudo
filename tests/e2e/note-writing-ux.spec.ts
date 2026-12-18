@@ -1,6 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
-import { openMapTool, selectNoteTab } from './manual-note-fixture';
+import { openMapTool, openWorkspaceNav, selectNoteTab } from './manual-note-fixture';
 
 const paragraph = '認証は「誰が利用しているか」を確かめる手続きで、認可は「どの操作を許可するか」を決める手続きだと理解した。ログインできることと、他の人の記録を編集できることは別の判断になる。身近な場面を思い浮かべ、どこで本人を確認し、どこで権限を確かめるかを自分の言葉で整理していきたい。';
 const ownWords = `# 認証と認可を、自分の言葉で考える\n\n${paragraph}\n\n## 具体例から理解する\n\n${paragraph}\n\n${paragraph}\n\n## まだ確かめたいこと\n\n${paragraph}\n\n${paragraph}\n\n${Array.from({ length: 10 }, () => paragraph).join("\n\n")}`;
@@ -15,7 +15,7 @@ async function capture(page: Page, info: TestInfo, name: string, top = true) {
     };
     const visibleControls = [...document.querySelectorAll('main button, main a, main input, main select, main summary')].filter(element => !!element.getClientRects().length);
     const aboveFold = visibleControls.filter(element => { const rect = element.getBoundingClientRect(); return rect.top >= 0 && rect.top < innerHeight; });
-    return { viewport: { width: innerWidth, height: innerHeight }, scrollY, scrollWidth: document.documentElement.scrollWidth, pageHeight: document.documentElement.scrollHeight, header: box('.app-header'), saveState: document.querySelector('.save-state')?.textContent, saveStateGeometry: box('.save-state'), saveMessage: document.querySelector('.save-message')?.textContent, alerts: [...document.querySelectorAll('[role=alert]')].map(e => e.textContent), toolbarCaption: document.querySelector('.document-toolbar p')?.textContent, editor: box('.cm-content'), editorFrame: box('.markdown-editor'), editorScroller: box('.cm-scroller'), editorFirstLine: box('.cm-line'), preview: box('.editor-split .markdown-preview'), title: box('.document-title'), relatedGoals: box('.document-node-context'), review: box('.review-panel'), resources: box('.resource-panel'), totalVisibleControls: visibleControls.length, aboveFoldControls: aboveFold.map(e => (e.getAttribute('aria-label') || e.textContent || e.getAttribute('name') || e.tagName).trim().slice(0, 80)), focus: { tag: document.activeElement?.tagName, text: document.activeElement?.textContent?.slice(0, 100), role: document.activeElement?.getAttribute('role'), label: document.activeElement?.getAttribute('aria-label') }, localStorageKeys: Object.keys(localStorage) };
+    return { viewport: { width: innerWidth, height: innerHeight }, scrollY, scrollWidth: document.documentElement.scrollWidth, pageHeight: document.documentElement.scrollHeight, header: box('.app-topbar'), saveState: document.querySelector('.save-state')?.textContent, saveStateGeometry: box('.save-state'), saveMessage: document.querySelector('.save-message')?.textContent, alerts: [...document.querySelectorAll('[role=alert]')].map(e => e.textContent), toolbarCaption: document.querySelector('.document-toolbar p')?.textContent, editor: box('.cm-content'), editorFrame: box('.markdown-editor'), editorScroller: box('.cm-scroller'), editorFirstLine: box('.cm-line'), preview: box('.editor-split .markdown-preview'), title: box('.document-title'), relatedGoals: box('.document-node-context'), review: box('.review-panel'), resources: box('.resource-panel'), totalVisibleControls: visibleControls.length, aboveFoldControls: aboveFold.map(e => (e.getAttribute('aria-label') || e.textContent || e.getAttribute('name') || e.tagName).trim().slice(0, 80)), focus: { tag: document.activeElement?.tagName, text: document.activeElement?.textContent?.slice(0, 100), role: document.activeElement?.getAttribute('role'), label: document.activeElement?.getAttribute('aria-label') }, localStorageKeys: Object.keys(localStorage) };
   });
   await page.screenshot({ path: info.outputPath(`${name}-viewport.png`) });
   await page.screenshot({ path: info.outputPath(`${name}-full.png`), fullPage: true });
@@ -137,7 +137,7 @@ for (const width of [1440, 768, 390]) test(`quiet article writing and truthful s
     await editor.dispatchEvent('compositionend'); await page.clock.runFor(1000); await expect(page.getByText('保存済み', { exact: true })).toBeVisible(); expect(imePuts).toBe(1);
     await page.getByLabel('ノート名（必須）').fill(''); await page.clock.runFor(3000); expect(imePuts).toBe(1);
     snapshots.missingTitle = await capture(page, info, '17-required-title-pauses-save');
-    await page.locator('.note-navigation > summary').click();
+    await openWorkspaceNav(page);
     let departureText = ''; page.once('dialog', async d => { departureText = d.message(); await d.dismiss(); });
     await page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: 'ノート', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/documents/${documentId}$`));
@@ -165,7 +165,7 @@ test('closed context panels retain independent drafts and departure protection',
     await resources.getByLabel('資料名（任意）').fill('人間が選んだ資料名');
     await selectNoteTab(page, 'review'); await expect(page.locator('#tab-resources .tab-dot')).toHaveAttribute('aria-label', /未確定の変更/);
     let warning = ''; page.once('dialog', async d => { warning = d.message(); await d.dismiss(); });
-    await page.getByRole('link', { name: '← 学習マップ', exact: true }).click();
+    await page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: '学習マップ', exact: true }).click();
     expect(warning).toContain('未登録'); await expect(page).toHaveURL(new RegExp(`/documents/${document.id}$`));
     await page.getByRole('button', { name: '閲覧', exact: true }).click();
     await page.getByRole('button', { name: '編集', exact: true }).click(); await expect(editor).toBeFocused();
@@ -191,7 +191,7 @@ test('200% note text scaling keeps writing and save controls within the viewport
     const editor = page.getByRole('textbox', { name: 'Markdown本文' });
     await editor.press('ControlOrMeta+End'); await editor.pressSequentially(' 人間が最後に書いた考察。'); await editor.press('ControlOrMeta+s');
     await expect(page.locator('.save-state')).toHaveText('保存済み');
-    for (const element of await page.locator('.note-header button, .note-header summary, .document-title textarea').all()) {
+    for (const element of await page.locator('.app-topbar button:visible, .document-title textarea').all()) {
       const rect = await element.boundingBox(); expect(rect!.x).toBeGreaterThanOrEqual(0); expect(rect!.x + rect!.width).toBeLessThanOrEqual(1281);
     }
     const rect = await page.locator('.save-state').boundingBox(); expect(rect!.y).toBeGreaterThanOrEqual(0); expect(rect!.y).toBeLessThan(180);

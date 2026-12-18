@@ -80,7 +80,9 @@ for (const width of [390, 1440]) test(`keyboard retry keeps the restored list us
     await page.goBack();
     await expect(retry).toBeVisible();
     await focusRetry();
-    const home = page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: 'ホーム', exact: true });
+    const home = width <= 960
+      ? page.locator('[data-testid="mobile-menu-toggle"]')
+      : page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: 'ホーム', exact: true });
     for (let i = 0; i < 16 && !await home.evaluate(element => element === document.activeElement); i++) await page.keyboard.press('Tab');
     await expect(home).toBeFocused();
     release(); release = () => {}; gate = null;

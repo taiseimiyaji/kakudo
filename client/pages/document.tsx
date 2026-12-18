@@ -1,6 +1,6 @@
 import { noteSavePresentation } from "../../modules/editor/note-presentation";
 import { NoteSession, type NoteBase, type NoteState } from "../../modules/editor/note-session";
-import { WorkspaceHeader, WorkspaceNav } from "../../components/navigation/workspace-nav";
+import { WorkspaceShell } from "../../components/navigation/workspace-shell";
 import { DocumentNodes } from "../../components/editor/document-nodes";
 import { NoteSaveComparison } from "../../components/editor/note-save-comparison";
 import { LocalRecoveryPanel } from "../../components/editor/local-recovery-panel";
@@ -101,8 +101,8 @@ function DocumentRead({ workspaceId, documentId }: { workspaceId: string; docume
     const frame = requestAnimationFrame(() => window.scrollTo(savedScroll.scrollX, savedScroll.scrollY));
     return () => cancelAnimationFrame(frame);
   }, [error, loaded, savedScroll]);
-  if (error) return <><WorkspaceHeader workspaceId={workspaceId} /><main className="workspace"><div className="page-container page-narrow"><div className="surface-card"><h1>ノートを開けません</h1><p role="alert" className="error">{error}</p><div className="workspace-actions"><button onClick={() => { setError(""); setVersion((value) => value + 1); }}>ノートを再取得</button><Link className="secondary-link" to="/workspaces/$workspaceId/roadmaps" params={{ workspaceId }}>学習マップへ戻る</Link></div></div></div></main></>;
-  if (!loaded) return <><WorkspaceHeader workspaceId={workspaceId} /><main className="workspace"><div className="page-container page-narrow"><p role="status" className="status-banner">読み込み中…</p></div></main></>;
+  if (error) return <WorkspaceShell workspaceId={workspaceId} breadcrumbs={[{ label: "ノート", to: "/workspaces/$workspaceId/documents" }]}><main className="workspace"><div className="page-container page-narrow"><div className="surface-card"><h1>ノートを開けません</h1><p role="alert" className="error">{error}</p><div className="workspace-actions"><button onClick={() => { setError(""); setVersion((value) => value + 1); }}>ノートを再取得</button><Link className="secondary-link" to="/workspaces/$workspaceId/roadmaps" params={{ workspaceId }}>学習マップへ戻る</Link></div></div></div></main></WorkspaceShell>;
+  if (!loaded) return <WorkspaceShell workspaceId={workspaceId} breadcrumbs={[{ label: "ノート", to: "/workspaces/$workspaceId/documents" }]}><main className="workspace"><div className="page-container page-narrow"><p role="status" className="status-banner">読み込み中…</p></div></main></WorkspaceShell>;
   return <DocumentSession initial={loaded.data} focusOnEntry={creationFocusIntent && loaded.focusAvailable} />;
 }
 
@@ -237,18 +237,16 @@ function DocumentSession({ initial, focusOnEntry }: { initial: DocumentDetail; f
 
   const busy = saving || recovering;
   const savePresentation = noteSavePresentation(state, { recovering, composing, paste: !!paste });
-
   const showEdit = useCallback(() => {
     if (mode === "edit") editorRef.current?.restoreFocus();
     else {
-      readingPosition.current = captureReadingPosition(readingRef.current?.querySelector(".markdown-preview") ?? null, document.querySelector(".note-header"));
+      readingPosition.current = captureReadingPosition(readingRef.current?.querySelector(".markdown-preview") ?? null, document.querySelector(".app-topbar"));
       focusRequested.current = true;
       setMode("edit");
     }
   }, [mode]);
 
   const enterBodyFromTitle = useCallback(() => { editorRef.current?.restoreFocus(); }, []);
-
   const highlight = useMemo(() => findingHighlight(selection, revisionId, content), [selection, revisionId, content]);
   const departureProtected = dirty || busy || outcomeUnknown || localRecoveryPending || !!paste || resourceProtected || associationProtected || reviewProtected;
   useBlocker({
@@ -382,9 +380,61 @@ function DocumentSession({ initial, focusOnEntry }: { initial: DocumentDetail; f
   const isSplitPreview = mode === "edit" && showPreview;
   const isFocusMode = !isSplitPreview && !sidebarOpen;
 
+  const noteActions = (
+    <div className="note-topbar-actions">
+      <div className="mode-switch" role="group" aria-label="ノートの表示モード">
+        <button
+          className="secondary"
+          aria-pressed={mode === "read"}
+          disabled={!!paste}
+          onClick={() => {
+            if (mode === "edit") {
+              editPosition.current = editorRef.current?.captureReadingAnchor(document.querySelector(".app-topbar")) ?? null;
+              editorRef.current?.rememberPosition();
+            }
+            setMode("read");
+          }}
+        >
+          閲覧
+        </button>
+        <button className="secondary" aria-pressed={mode === "edit"} disabled={!!paste} onClick={showEdit}>編集</button>
+      </div>
+      <span
+        className="save-state"
+        role="status"
+        aria-atomic="true"
+        data-attention={savePresentation.attention}
+        data-state={saveDotState}
+        title={savePresentation.detail || savePresentation.label}
+      >
+        <span className="save-dot" aria-hidden="true" />
+        <span className="save-label">{savePresentation.label}</span>
+      </span>
+      <button
+        ref={saveButtonRef}
+        className={needsExplicitSave ? "note-save-btn is-attention" : "secondary note-save-btn"}
+        disabled={busy || outcomeUnknown || !!paste || composing || !title.trim()}
+        onClick={() => { void save(); }}
+      >
+        {localRecoveryCanceled ? "自動保存を再開" : localRecoveryPending ? "復元した下書きを保存" : retryRequired ? "保存を再試行" : "保存"}
+      </button>
+      <button
+        type="button"
+        className="secondary note-sidebar-toggle"
+        data-sidebar-toggle
+        aria-expanded={sidebarOpen}
+        aria-controls="note-sidebar"
+        title={sidebarOpen ? "サイドバーを閉じて執筆に集中" : "レビュー・目標・資料パネルを開く"}
+        onClick={toggleSidebar}
+      >
+        {sidebarOpen ? "集中執筆" : "補助パネル"}
+      </button>
+    </div>
+  );
+
   return (
-    <main
-      className="document-workspace"
+    <div
+      className="document-shell-root"
       onKeyDown={(event) => {
         if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "s") {
           event.preventDefault();
@@ -392,61 +442,12 @@ function DocumentSession({ initial, focusOnEntry }: { initial: DocumentDetail; f
         }
       }}
     >
-      <header className="app-header note-header">
-        <Link to="/workspaces/$workspaceId/roadmaps" params={{ workspaceId }}>← 学習マップ</Link>
-        <h1>ノート</h1>
-        <div className="mode-switch" role="group" aria-label="ノートの表示モード">
-          <button
-            className="secondary"
-            aria-pressed={mode === "read"}
-            disabled={!!paste}
-            onClick={() => {
-              if (mode === "edit") {
-                editPosition.current = editorRef.current?.captureReadingAnchor(document.querySelector(".note-header")) ?? null;
-                editorRef.current?.rememberPosition();
-              }
-              setMode("read");
-            }}
-          >
-            閲覧
-          </button>
-          <button className="secondary" aria-pressed={mode === "edit"} disabled={!!paste} onClick={showEdit}>編集</button>
-        </div>
-        <span
-          className="save-state"
-          role="status"
-          aria-atomic="true"
-          data-attention={savePresentation.attention}
-          data-state={saveDotState}
-          title={savePresentation.detail || savePresentation.label}
-        >
-          <span className="save-dot" aria-hidden="true" />
-          <span className="save-label">{savePresentation.label}</span>
-        </span>
-        <button
-          ref={saveButtonRef}
-          className={needsExplicitSave ? "note-save-btn is-attention" : "secondary note-save-btn"}
-          disabled={busy || outcomeUnknown || !!paste || composing || !title.trim()}
-          onClick={() => { void save(); }}
-        >
-          {localRecoveryCanceled ? "自動保存を再開" : localRecoveryPending ? "復元した下書きを保存" : retryRequired ? "保存を再試行" : "保存"}
-        </button>
-        <button
-          type="button"
-          className="secondary note-sidebar-toggle"
-          data-sidebar-toggle
-          aria-expanded={sidebarOpen}
-          aria-controls="note-sidebar"
-          title={sidebarOpen ? "サイドバーを閉じて執筆に集中" : "レビュー・目標・資料パネルを開く"}
-          onClick={toggleSidebar}
-        >
-          {sidebarOpen ? "集中執筆" : "補助パネル"}
-        </button>
-        <details className="note-navigation">
-          <summary aria-label="メニュー">メニュー</summary>
-          <WorkspaceNav workspaceId={workspaceId} />
-        </details>
-      </header>
+      <WorkspaceShell
+        workspaceId={workspaceId}
+        breadcrumbs={[{ label: "ノート", to: "/workspaces/$workspaceId/documents" }, { label: title.trim() || "無題のノート" }]}
+        actions={noteActions}
+      >
+        <main className="document-workspace">
 
       <div className={`note-layout${isSplitPreview ? " is-split-preview" : ""}${isFocusMode ? " is-focus-mode" : ""}`}>
         <div className="note-main">
@@ -732,6 +733,8 @@ function DocumentSession({ initial, focusOnEntry }: { initial: DocumentDetail; f
           </div>
         </aside>
       </div>
-    </main>
+        </main>
+      </WorkspaceShell>
+    </div>
   );
 }
