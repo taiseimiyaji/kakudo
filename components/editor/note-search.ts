@@ -1,6 +1,23 @@
 import { closeSearchPanel, findNext, findPrevious, getSearchQuery, openSearchPanel, search, SearchQuery, setSearchQuery } from '@codemirror/search';
 import { EditorView, keymap, runScopeHandlers, type Panel, type ViewUpdate } from '@codemirror/view';
 
+function revealSearchMatch(view: EditorView, move: (view: EditorView) => boolean) {
+  const moved = move(view);
+  if (moved) {
+    const target = view.state.selection.main;
+    requestAnimationFrame(() => {
+      if (!view.dom.isConnected || !view.state.selection.main.eq(target)) return;
+      const rect = view.coordsAtPos(target.head);
+      const panel = view.dom.querySelector('.note-search')?.getBoundingClientRect();
+      const top = panel ? panel.bottom : 0;
+      if (!rect || rect.top < top || rect.bottom > window.innerHeight) {
+        view.dispatch({ effects: EditorView.scrollIntoView(target, { y: 'center' }) });
+      }
+    });
+  }
+  return moved;
+}
+
 function createPanel(view: EditorView): Panel {
   const dom = document.createElement('div');
   dom.className = 'note-search'; dom.setAttribute('role', 'search'); dom.setAttribute('aria-label', '本文内検索');
@@ -12,8 +29,8 @@ function createPanel(view: EditorView): Panel {
     const control = document.createElement('button'); control.type = 'button'; control.className = 'secondary'; control.textContent = text;
     control.addEventListener('click', action); dom.append(control); return control;
   }
-  const previous = button('前の一致', () => { findPrevious(view); });
-  const next = button('次の一致', () => { findNext(view); });
+  const previous = button('前の一致', () => { revealSearchMatch(view, findPrevious); });
+  const next = button('次の一致', () => { revealSearchMatch(view, findNext); });
   button('検索を閉じる', () => { closeSearchPanel(view); view.focus(); });
   const status = document.createElement('span'); status.className = 'muted'; status.setAttribute('role', 'status'); status.setAttribute('aria-label', '本文の検索結果'); dom.append(status);
   function refresh() {
@@ -32,7 +49,7 @@ function createPanel(view: EditorView): Panel {
     if (composing || event.isComposing || event.keyCode === 229) return;
     if (runScopeHandlers(view, event, 'search-panel')) event.preventDefault();
     else if (event.key === 'Enter' && event.target === input) {
-      event.preventDefault(); (event.shiftKey ? findPrevious : findNext)(view);
+      event.preventDefault(); revealSearchMatch(view, event.shiftKey ? findPrevious : findNext);
     }
   });
   let headerObserver: ResizeObserver | undefined;
@@ -66,7 +83,7 @@ export function openNoteSearch(view: EditorView) {
 function moveNoteSearch(view: EditorView, backwards = false) {
   // Upstream opens an invalid query directly, bypassing our single-line normalization.
   if (!getSearchQuery(view.state).valid) return openNoteSearch(view);
-  return (backwards ? findPrevious : findNext)(view);
+  return revealSearchMatch(view, backwards ? findPrevious : findNext);
 }
 
 export function noteSearch() {

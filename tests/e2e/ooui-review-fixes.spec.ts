@@ -21,9 +21,9 @@ test("saved map settings closes via topbar toggle and switches cleanly to other 
     await page.getByRole("button", { name: "マップを保存", exact: true }).click();
     await expect(settingsDrawer.getByText("保存しました", { exact: true })).toBeVisible();
 
-    await page.getByRole("button", { name: "+ 項目を追加", exact: true }).click();
+    await openMapTool(page, "new-map");
     await expect(settingsDrawer).toHaveCount(0);
-    await expect(page.locator('section[aria-label="学習項目の追加"]')).toBeVisible();
+    await expect(page.locator('section[aria-label="新しいマップの作成"]')).toBeVisible();
   } finally {
     await request.delete(`/api/roadmaps/${roadmap.id}`);
   }
@@ -160,13 +160,13 @@ test("workspace home shows partial-load notice with retry when one collection fa
   }
 });
 
-test("invalid hidden coordinate auto-opens inspector advanced details", async ({ page, request }) => {
+test("invalid hidden guiding questions auto-opens inspector advanced details", async ({ page, request }) => {
   const { roadmap } = await (await request.post("/api/roadmaps", { data: { title: `詳細自動展開 ${Date.now()}` } })).json();
-  const { node } = await (await request.post("/api/nodes", { data: { roadmapId: roadmap.id, title: "座標検証ノード" } })).json();
+  const { node } = await (await request.post("/api/nodes", { data: { roadmapId: roadmap.id, title: "詳細検証ノード" } })).json();
   try {
     await page.goto(`/workspaces/default/roadmaps/${roadmap.id}?nodeId=${node.id}`);
     await openNodeAdvanced(page);
-    await page.getByLabel("X", { exact: true }).fill("");
+    await page.getByLabel("考えるための問い（任意・1行1項目）").fill(Array.from({ length: 101 }, (_, i) => `問い ${i}`).join("\n"));
     const advanced = page.locator("details.inspector-advanced");
     await advanced.locator(":scope > summary").click();
     await expect(advanced).not.toHaveAttribute("open", "");

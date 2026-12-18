@@ -1,22 +1,36 @@
 import { reviewHighlightField, setReviewHighlight } from "./highlight-extension";
 import type { FindingSelection, HighlightRange } from "../../modules/editor/review-highlight";
 import { codePasteWithLineBreak, pasteAction, type InterceptedPaste } from "../../modules/editor/paste-policy";
-import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
+import { memo, useEffect, useImperativeHandle, useRef, type Ref } from "react";
 import { quoteEdit } from "../../modules/editor/quote-edit";
 import { Compartment, EditorState, StateEffect, StateField, Text } from "@codemirror/state";
-import { EditorView, keymap, lineNumbers, drawSelection } from "@codemirror/view";
+import { EditorView, keymap, drawSelection } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, invertedEffects, isolateHistory, undo } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
-import { defaultHighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { HighlightStyle, defaultHighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { installKeyboardReturn, type KeyboardReturn } from "./keyboard-return";
 import { noteSearch, openNoteSearch } from "./note-search";
 import { readingViewportY, type ReadingPosition } from "../../modules/editor/read-position";
 
+const calmMarkdownHighlightStyle = HighlightStyle.define(
+  defaultHighlightStyle.specs.map((spec, index) => {
+    // 0: meta/punctuation (#, **, >), 1: link, 2: heading, 7: url/atom, 8: literal/code, 17: comment/quote
+    if (index === 0) return { tag: spec.tag, color: "#9b968d" };
+    if (index === 1) return { tag: spec.tag, color: "#2c6496", textDecoration: "underline", textDecorationColor: "rgba(44, 100, 150, 0.32)" };
+    if (index === 2) return { tag: spec.tag, fontWeight: "700", color: "#1c1f23" };
+    if (index === 7) return { tag: spec.tag, color: "#4b6b88" };
+    if (index === 8) return { tag: spec.tag, color: "#334155", fontFamily: "var(--font-mono)", fontSize: "0.9em" };
+    if (index === 17) return { tag: spec.tag, color: "#6b665e" };
+    return spec;
+  }),
+);
+
 export type MarkdownEditorHandle = { openSearch: () => void; applyQuote: (paste: InterceptedPaste, after: string) => void; restoreContent: (content: string) => void; undoRestore: () => boolean; rememberPosition: () => void; captureReadingAnchor: (header: HTMLElement | null) => ReadingPosition | null; restoreFocus: () => void; restoreFocusAt: (position: ReadingPosition) => void };
-export function MarkdownEditor({ initialContent, focusOnMount = false, onChange, onPaste, onCompositionChange, highlight = null, highlightRequest = null, editorRef }: { initialContent: string; focusOnMount?: boolean; onChange: (content: string, historyEvent: "undo" | "redo" | null) => void; onPaste: (paste: InterceptedPaste) => void; onCompositionChange?: (composing: boolean) => void; highlight?: HighlightRange | null; highlightRequest?: FindingSelection | null; editorRef?: Ref<MarkdownEditorHandle> }) {
+export const MarkdownEditor = memo(function MarkdownEditor({ initialContent, focusOnMount = false, onChange, onPaste, onCompositionChange, highlight = null, highlightRequest = null, editorRef }: { initialContent: string; focusOnMount?: boolean; onChange: (content: string, historyEvent: "undo" | "redo" | null) => void; onPaste: (paste: InterceptedPaste) => void; onCompositionChange?: (composing: boolean) => void; highlight?: HighlightRange | null; highlightRequest?: FindingSelection | null; editorRef?: Ref<MarkdownEditorHandle> }) {
   const viewRef = useRef<EditorView | null>(null);
   const keyboardReturn = useRef<KeyboardReturn | null>(null);
   const lastHighlightRequest = useRef<FindingSelection | null>(null);
+  const lastHighlight = useRef<HighlightRange | null>(null);
   const position = useRef<{ pageY: number; editorY: number } | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const callback = useRef(onChange);
@@ -100,7 +114,7 @@ export function MarkdownEditor({ initialContent, focusOnMount = false, onChange,
   useEffect(() => { callback.current = onChange; }, [onChange]);
   useEffect(() => {
     const view = new EditorView({ parent: host.current!, state: EditorState.create({ doc: initialContent, extensions: [
-      reviewHighlightField, lineNumbers(), history(), drawSelection(), noteSearch(), keymap.of([...defaultKeymap, ...historyKeymap]), markdown(), syntaxHighlighting(defaultHighlightStyle),
+      reviewHighlightField, history(), drawSelection(), noteSearch(), keymap.of([...defaultKeymap, ...historyKeymap]), markdown(), syntaxHighlighting(calmMarkdownHighlightStyle),
       lineBreakField, lineBreakCompartment.of(EditorState.lineSeparator.of(initialContent.includes("\r\n") ? "\r\n" : "\n")),
       EditorState.transactionExtender.of((transaction) => {
         const separator = transaction.effects.find((effect) => effect.is(setLineBreak))?.value;
@@ -134,10 +148,13 @@ export function MarkdownEditor({ initialContent, focusOnMount = false, onChange,
   }, [initialContent, focusOnMount]);
   useEffect(() => {
     const view = viewRef.current; if (!view) return;
-    keyboardReturn.current?.cancel();
     // Revalidating a decoration after Undo must preserve Undo's restored caret.
-    const navigate = highlight && highlightRequest && highlightRequest !== lastHighlightRequest.current;
+    const navigate = !!highlight && !!highlightRequest && highlightRequest !== lastHighlightRequest.current;
+    const sameRange = (lastHighlight.current?.from ?? -1) === (highlight?.from ?? -1) && (lastHighlight.current?.to ?? -1) === (highlight?.to ?? -1);
     lastHighlightRequest.current = highlightRequest;
+    lastHighlight.current = highlight;
+    if (!navigate && sameRange) return;
+    keyboardReturn.current?.cancel();
     view.dispatch({
       effects: highlight ? [setReviewHighlight.of(highlight), EditorView.scrollIntoView(highlight.from, { y: "center" })] : setReviewHighlight.of(null),
       ...(navigate ? { selection: { anchor: highlight.from } } : {}),
@@ -145,4 +162,4 @@ export function MarkdownEditor({ initialContent, focusOnMount = false, onChange,
     if (highlight) view.focus();
   }, [highlight, highlightRequest, initialContent]);
   return <div className="markdown-editor" ref={host} />;
-}
+});

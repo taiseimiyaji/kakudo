@@ -141,12 +141,12 @@ test('a confirmed connection POST is not repeated because its first view refresh
   });
   try {
     await page.goto(`/workspaces/default/roadmaps/${roadmap.id}`);
-    await openMapTool(page, 'connections');
-    await page.getByRole('combobox', { name: '接続元', exact: true }).selectOption({ label: '元' });
-    await page.getByRole('combobox', { name: '接続先', exact: true }).selectOption({ label: '先' });
-    await page.getByRole('button', { name: '接続を追加' }).click();
+    await page.locator('.learning-card').filter({ hasText: '元' }).click();
+    const relations = page.getByRole('region', { name: 'トピックの関係' });
+    await relations.getByRole('button', { name: '+ 次のトピックを追加' }).click();
+    await relations.getByRole('button', { name: /先/ }).click();
     await expect.poll(() => refreshGets).toBeGreaterThanOrEqual(2);
-    await expect(page.locator('.edge-list-details > summary')).toHaveText('接続一覧 (1)');
+    await expect(relations.locator('.relation-chip')).toHaveCount(1);
     expect(posts).toBe(1);
     expect((await (await request.get(`/api/roadmaps/${roadmap.id}`)).json()).edges).toHaveLength(1);
     await expect(page.getByText('変更は保存されましたが、最新の表示を取得できませんでした。再取得してください。')).toHaveCount(0);

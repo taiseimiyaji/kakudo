@@ -1,0 +1,739 @@
+/* ==========================================================================
+   Kakudo — Calm Note Editor (sizu.me-inspired quiet paper writing experience)
+   Scoped strictly to .document-workspace so other screens remain untouched.
+   ========================================================================== */
+
+.document-workspace {
+  --note-paper-bg: #fdfcfa;
+  --note-surface: #ffffff;
+  --note-side-bg: #f6f5f1;
+  --note-side-hover: #efede7;
+  --note-ink: #1f2328;
+  --note-ink-body: #2c3138;
+  --note-ink-muted: #6b6860;
+  --note-ink-subtle: #97938a;
+  --note-hairline: #eae7e0;
+  --note-hairline-strong: #d9d5cc;
+  --note-pill-bg: #f1efe9;
+  --note-active-bg: #272a2e;
+  --note-active-fg: #fdfcfa;
+  --note-column-width: 700px;
+
+  min-height: calc(100vh - var(--topbar-height));
+  background: var(--note-paper-bg);
+  color: var(--note-ink);
+  padding: 0 0 72px;
+}
+
+/* --------------------------------------------------------------------------
+   Minimal Quiet Topbar Actions (CLS = 0 across all save status transitions)
+   -------------------------------------------------------------------------- */
+
+.note-topbar-actions {
+  --note-surface: #ffffff;
+  --note-ink: #1f2328;
+  --note-ink-muted: #6b6860;
+  --note-ink-subtle: #97938a;
+  --note-hairline: #eae7e0;
+  --note-hairline-strong: #d9d5cc;
+  --note-pill-bg: #f1efe9;
+  --note-active-bg: #272a2e;
+  --note-active-fg: #fdfcfa;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Segmented Mode Switch — calm charcoal instead of loud electric blue */
+.note-topbar-actions .mode-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--note-pill-bg);
+  border: 1px solid var(--note-hairline);
+  border-radius: 9px;
+}
+
+.note-topbar-actions .mode-switch button,
+.note-topbar-actions .mode-switch button.secondary {
+  min-height: 30px;
+  min-width: 54px;
+  padding: 3px 12px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--note-ink-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: none;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.note-topbar-actions .mode-switch button:hover:not(:disabled),
+.note-topbar-actions .mode-switch button.secondary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: transparent;
+  color: var(--note-ink);
+}
+
+.note-topbar-actions .mode-switch button[aria-pressed="true"],
+.note-topbar-actions .mode-switch button.secondary[aria-pressed="true"],
+.note-topbar-actions .mode-switch button[aria-pressed="true"]:hover:not(:disabled),
+.note-topbar-actions .mode-switch button.secondary[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--note-surface);
+  border-color: var(--note-hairline);
+  color: var(--note-ink);
+  box-shadow: 0 1px 2px rgba(31, 35, 40, 0.06);
+}
+
+/* Quiet Fixed-Footprint Save Indicator — zero width/height shift */
+.note-topbar-actions .save-state {
+  min-width: 108px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--note-ink-subtle);
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: color 0.2s ease, opacity 0.2s ease;
+}
+
+.note-topbar-actions .save-state .save-label {
+  transition: opacity 0.18s ease;
+}
+
+.note-topbar-actions .save-state .save-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #4e9a76;
+  opacity: 0.75;
+  transition: background-color 0.2s ease, opacity 0.2s ease;
+}
+
+.note-topbar-actions .save-state[data-state="saved"] {
+  opacity: 0.78;
+}
+
+.note-topbar-actions .save-state[data-state="pending"] {
+  color: var(--note-ink-muted);
+  opacity: 1;
+}
+.note-topbar-actions .save-state[data-state="pending"] .save-dot {
+  background: #c98a2e;
+  opacity: 0.9;
+}
+
+.note-topbar-actions .save-state[data-state="attention"],
+.note-topbar-actions .save-state[data-attention="true"] {
+  color: var(--danger);
+  opacity: 1;
+}
+.note-topbar-actions .save-state[data-state="attention"] .save-dot {
+  background: #c83737;
+  opacity: 1;
+}
+
+/* Quiet Header Action Buttons */
+.note-topbar-actions > button.note-save-btn,
+.note-topbar-actions > button.note-sidebar-toggle {
+  min-height: 32px;
+  padding: 4px 11px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: none;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease;
+}
+
+.note-topbar-actions > button.note-save-btn.secondary,
+.note-topbar-actions > button.note-sidebar-toggle {
+  background: transparent;
+  border: 1px solid var(--note-hairline);
+  color: var(--note-ink-muted);
+}
+
+.note-topbar-actions > button.note-save-btn.secondary:hover:not(:disabled),
+.note-topbar-actions > button.note-sidebar-toggle:hover:not(:disabled) {
+  background: var(--note-pill-bg);
+  border-color: var(--note-hairline-strong);
+  color: var(--note-ink);
+}
+
+.note-topbar-actions > button.note-save-btn:disabled {
+  opacity: 0.45;
+}
+
+.note-topbar-actions > button.note-save-btn.is-attention {
+  background: var(--note-active-bg);
+  border: 1px solid var(--note-active-bg);
+  color: var(--note-active-fg);
+  font-weight: 600;
+}
+.note-topbar-actions > button.note-save-btn.is-attention:hover:not(:disabled) {
+  background: #111316;
+  border-color: #111316;
+}
+
+.note-topbar-actions > button.note-sidebar-toggle[aria-expanded="false"] {
+  background: var(--note-pill-bg);
+  border-color: var(--note-hairline-strong);
+  color: var(--note-ink);
+}
+
+/* --------------------------------------------------------------------------
+   Layout: Centered Focus Mode (1-col) & Quiet 2-Column Mode
+   -------------------------------------------------------------------------- */
+
+.document-workspace .note-layout {
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: 28px 28px 0;
+  display: grid;
+  grid-template-columns: minmax(0, var(--note-column-width)) minmax(290px, 340px);
+  justify-content: center;
+  gap: 44px;
+  align-items: start;
+}
+
+.document-workspace .note-layout.is-focus-mode {
+  max-width: 800px;
+  grid-template-columns: minmax(0, var(--note-column-width));
+  justify-content: center;
+  gap: 0;
+}
+
+.document-workspace .note-layout.is-split-preview {
+  max-width: 1440px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+}
+
+.document-workspace .note-main {
+  min-width: 0;
+  width: 100%;
+}
+
+/* Subtle Utility Toolbar — quiet inline triggers, zero height jumps */
+.document-workspace .document-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0 0 18px;
+  min-height: 32px;
+}
+
+.document-workspace .document-toolbar > button.secondary {
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--note-ink-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.document-workspace .document-toolbar > button.secondary:hover:not(:disabled) {
+  background: var(--note-pill-bg);
+  border-color: var(--note-hairline);
+  color: var(--note-ink);
+}
+
+.document-workspace .document-toolbar > button[aria-pressed="true"] {
+  background: var(--note-pill-bg);
+  color: var(--note-ink);
+  border-color: var(--note-hairline-strong);
+}
+
+.document-workspace .document-toolbar > .local-recovery-jump {
+  margin-left: auto;
+}
+
+.document-workspace .save-detail-banner {
+  flex: 1 1 100%;
+  margin: 6px 0 0;
+  padding: 9px 13px;
+  border-radius: 8px;
+  background: #fdf8eb;
+  border: 1px solid #ead9a8;
+  color: #7c5210;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+/* --------------------------------------------------------------------------
+   Unified Paper Surface (Edit & Read share exact width, type, and rhythm)
+   -------------------------------------------------------------------------- */
+
+.document-workspace .note-paper {
+  min-width: 0;
+  width: 100%;
+}
+
+/* Zero-Jump CSS Grid Auto-Grow Title (low specificity so user/zoom typography overrides work) */
+:where(.document-workspace) .document-title {
+  display: block;
+  margin: 0 0 18px;
+  font-size: clamp(24px, 2.8vw, 28px);
+  font-weight: 700;
+  line-height: 1.44;
+  letter-spacing: -0.015em;
+  color: var(--note-ink);
+}
+
+:where(.document-workspace) .document-title[hidden] {
+  display: none;
+}
+
+:where(.document-workspace) .document-title-grow {
+  display: grid;
+  width: 100%;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+}
+
+:where(.document-workspace) .document-title-grow::after {
+  content: attr(data-replicated-value) " ";
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+:where(.document-workspace) .document-title-grow::after,
+:where(.document-workspace) .document-title-grow > textarea {
+  grid-area: 1 / 1 / 2 / 2;
+  width: 100%;
+  margin: 0;
+  padding: 4px 0 10px;
+  border: 0;
+  border-radius: 0;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  box-sizing: border-box;
+}
+
+:where(.document-workspace) .document-title-grow > textarea {
+  min-height: 0;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: var(--note-ink);
+  box-shadow: none;
+  caret-color: var(--note-ink);
+  transition: none;
+}
+
+:where(.document-workspace) .document-title-grow > textarea::placeholder {
+  color: var(--note-ink-subtle);
+  font-weight: 500;
+}
+
+:where(.document-workspace) .document-title-grow > textarea:hover:not(:disabled),
+:where(.document-workspace) .document-title-grow > textarea:focus {
+  border: 0;
+  box-shadow: none;
+}
+
+:where(.document-workspace) .document-title-grow > textarea:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Borderless Paper Body Editor */
+.document-workspace .editor-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px;
+}
+
+.document-workspace .editor-split.editor-only {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.document-workspace .editor-split[hidden] {
+  display: none;
+}
+
+.document-workspace .editor-split > section > h2.split-pane-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--note-ink-subtle);
+  margin: 0 0 10px;
+}
+
+.document-workspace .markdown-editor {
+  min-height: 520px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transition: none;
+}
+
+.document-workspace .markdown-editor:focus-within {
+  border: 0;
+  box-shadow: none;
+}
+
+.document-workspace .note-paper.is-split-preview .markdown-editor {
+  border-right: 1px solid var(--note-hairline);
+  padding-right: 24px;
+}
+
+.document-workspace .markdown-editor .cm-editor {
+  min-height: 520px;
+  border-radius: 0;
+  background: transparent;
+}
+
+.document-workspace .markdown-editor .cm-editor.cm-focused {
+  outline: none;
+}
+
+.document-workspace .markdown-editor .cm-scroller {
+  font-family: var(--font-sans);
+  font-size: 16.5px;
+  line-height: 1.9;
+  letter-spacing: 0.015em;
+  color: var(--note-ink-body);
+}
+
+.document-workspace .markdown-editor .cm-content {
+  padding: 2px 0 180px;
+  caret-color: var(--note-ink);
+}
+
+.document-workspace .markdown-editor .cm-line {
+  padding: 0;
+}
+
+.document-workspace .markdown-editor .cm-cursor,
+.document-workspace .markdown-editor .cm-dropCursor {
+  border-left-color: var(--note-ink);
+  border-left-width: 1.5px;
+}
+
+.document-workspace .markdown-editor .cm-selectionBackground,
+.document-workspace .markdown-editor.cm-focused .cm-selectionBackground,
+.document-workspace .markdown-editor .cm-content ::selection {
+  background: rgba(71, 118, 173, 0.16);
+}
+
+/* Inline Search Panel — blends gently into paper */
+.document-workspace .cm-panels-top {
+  border-bottom: 1px solid var(--note-hairline);
+}
+.document-workspace .note-search {
+  background: var(--note-side-bg);
+  border: 1px solid var(--note-hairline);
+  border-radius: 9px;
+  padding: 8px 12px;
+}
+
+/* Read Mode & Split Preview — Matching Paper Rhythm & Column Width */
+.document-workspace .note-article-sheet {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
+}
+
+.document-workspace .note-article-header {
+  padding-bottom: 14px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--note-hairline);
+}
+
+.document-workspace .note-topic-chips {
+  margin-bottom: 10px;
+}
+
+.document-workspace .topic-chip {
+  padding: 2px 10px;
+  background: var(--note-pill-bg);
+  border: 1px solid var(--note-hairline);
+  color: var(--note-ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.document-workspace .topic-chip:hover {
+  background: var(--note-side-hover);
+  color: var(--note-ink);
+}
+
+.document-workspace .note-reading-title {
+  font-size: clamp(24px, 2.8vw, 28px);
+  font-weight: 700;
+  line-height: 1.44;
+  letter-spacing: -0.015em;
+  color: var(--note-ink);
+  margin: 0;
+  padding: 4px 0 6px;
+}
+
+.document-workspace .markdown-preview {
+  min-height: 360px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 2px 0 80px;
+  font-size: 16.5px;
+  line-height: 1.9;
+  letter-spacing: 0.015em;
+  color: var(--note-ink-body);
+}
+
+.document-workspace .editor-split .markdown-preview {
+  min-height: 520px;
+  padding: 2px 0 120px;
+}
+
+.document-workspace .markdown-preview h1 {
+  font-size: 22px;
+  font-weight: 700;
+  border-bottom-color: var(--note-hairline);
+  color: var(--note-ink);
+}
+.document-workspace .markdown-preview h2 {
+  font-size: 19px;
+  font-weight: 700;
+  border-bottom-color: var(--note-hairline);
+  color: var(--note-ink);
+}
+.document-workspace .markdown-preview h3 {
+  font-size: 16.5px;
+  font-weight: 700;
+  color: var(--note-ink);
+}
+.document-workspace .markdown-preview blockquote {
+  border-left: 2.5px solid var(--note-hairline-strong);
+  background: var(--note-side-bg);
+  color: var(--note-ink-muted);
+}
+.document-workspace .markdown-preview code {
+  background: var(--note-pill-bg);
+  color: var(--note-ink);
+}
+.document-workspace .markdown-preview pre {
+  background: #23272d;
+  color: #f3f4f6;
+}
+.document-workspace .markdown-preview hr {
+  border-top-color: var(--note-hairline);
+}
+
+/* --------------------------------------------------------------------------
+   Harmonious Low-Contrast Right Sidebar (Review / Goals / Resources)
+   -------------------------------------------------------------------------- */
+
+.document-workspace .note-sidebar[hidden] {
+  display: none;
+}
+
+.document-workspace .note-sidebar {
+  gap: 12px;
+}
+
+.document-workspace .note-sidebar-card,
+.document-workspace .local-recovery,
+.document-workspace .note-manage-card {
+  background: var(--note-side-bg);
+  border: 1px solid var(--note-hairline);
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+.document-workspace .note-sidebar-tabs {
+  background: transparent;
+  border-bottom: 1px solid var(--note-hairline);
+}
+
+.document-workspace .sidebar-tab {
+  min-height: 40px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--note-ink-muted);
+}
+.document-workspace .sidebar-tab:hover:not(:disabled) {
+  background: var(--note-side-hover);
+  color: var(--note-ink);
+}
+.document-workspace .sidebar-tab.is-active,
+.document-workspace .sidebar-tab[aria-selected="true"] {
+  background: var(--note-surface);
+  color: var(--note-ink);
+  border-bottom-color: var(--note-ink);
+}
+.document-workspace .sidebar-tab.is-active .tab-count {
+  background: var(--note-pill-bg);
+  color: var(--note-ink);
+}
+
+.document-workspace .note-sidebar-body {
+  padding: 16px;
+}
+
+/* Calm Review Panel Buttons (no 5 screaming bright blue boxes) */
+.document-workspace .review-panel > h2 {
+  font-size: 14.5px;
+  color: var(--note-ink);
+}
+.document-workspace .review-scope {
+  font-size: 13px;
+  background: var(--note-surface);
+  border-color: var(--note-hairline);
+  color: var(--note-ink-muted);
+}
+
+.document-workspace .review-actions button {
+  background: var(--note-surface);
+  color: var(--note-ink);
+  border: 1px solid var(--note-hairline-strong);
+  box-shadow: none;
+  font-weight: 500;
+}
+.document-workspace .review-actions button:hover:not(:disabled) {
+  background: var(--note-side-hover);
+  border-color: #c2bdb2;
+  color: var(--note-ink);
+}
+.document-workspace .review-actions button:first-child {
+  background: var(--note-active-bg);
+  color: var(--note-active-fg);
+  border-color: var(--note-active-bg);
+  font-weight: 600;
+}
+.document-workspace .review-actions button:first-child:hover:not(:disabled) {
+  background: #141619;
+}
+
+.document-workspace .review-panel article,
+.document-workspace .document-node-context article,
+.document-workspace .note-sidebar .resource-item,
+.document-workspace .note-sidebar .resource-form-card {
+  background: var(--note-surface);
+  border-color: var(--note-hairline);
+}
+
+.document-workspace .note-manage-card {
+  padding: 12px 14px;
+  gap: 10px;
+}
+.document-workspace .note-manage-card .document-path {
+  background: var(--note-surface);
+  border: 1px solid var(--note-hairline);
+}
+.document-workspace .note-delete-btn {
+  background: transparent;
+  border-color: #e6c6c6;
+  color: #9e2a2a;
+  font-weight: 500;
+}
+.document-workspace .note-delete-btn:hover:not(:disabled) {
+  background: var(--danger-bg);
+  border-color: #e09999;
+}
+
+/* --------------------------------------------------------------------------
+   Responsive & 200% Zoom Reflow
+   -------------------------------------------------------------------------- */
+
+@media (min-width: 1101px) {
+  .document-workspace .note-layout:not(.is-split-preview):not(.is-focus-mode) .note-sidebar {
+    position: sticky;
+    top: calc(var(--topbar-height) + 16px);
+    max-height: calc(100vh - var(--topbar-height) - 32px);
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 1100px) {
+  .document-workspace .note-layout {
+    grid-template-columns: minmax(0, var(--note-column-width));
+    padding: 20px 20px 0;
+    gap: 28px;
+  }
+}
+
+@media (max-width: 640px) {
+  .note-topbar-actions {
+    gap: 5px;
+  }
+  .note-topbar-actions .mode-switch {
+    padding: 2px;
+    gap: 1px;
+  }
+  .note-topbar-actions .mode-switch button,
+  .note-topbar-actions .mode-switch button.secondary {
+    min-width: 38px;
+    min-height: 28px;
+    padding: 2px 7px;
+    font-size: 11.5px;
+  }
+  .note-topbar-actions .save-state {
+    min-width: 0;
+    height: 28px;
+    min-height: 28px;
+    padding: 0 2px;
+    gap: 4px;
+    font-size: 11.5px;
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .note-topbar-actions > button.note-save-btn,
+  .note-topbar-actions > button.note-sidebar-toggle {
+    min-height: 28px;
+    padding: 3px 7px;
+    font-size: 11.5px;
+  }
+
+  .document-workspace .note-layout {
+    padding: 16px 16px 0;
+    gap: 20px;
+  }
+  .document-workspace .document-toolbar {
+    margin: 0 0 12px;
+    gap: 4px 6px;
+  }
+  :where(.document-workspace) .document-title {
+    margin: 0 0 12px;
+    font-size: 22px;
+  }
+  .document-workspace .note-reading-title {
+    font-size: 22px;
+  }
+  .document-workspace .markdown-editor .cm-scroller,
+  .document-workspace .markdown-preview {
+    font-size: 16px;
+    line-height: 1.85;
+  }
+  .document-workspace .markdown-editor .cm-content {
+    padding: 2px 0 140px;
+  }
+  .document-workspace .markdown-preview {
+    padding: 2px 0 48px;
+  }
+}

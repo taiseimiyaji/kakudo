@@ -77,18 +77,34 @@ export class NoteSession {
     return this.write(async () => {
       const result = await this.persist({ ...snapshot, baseHash, baseWriteId });
       const sameProtection = this.protectionVersion === protectionVersion;
-      this.update({ saved: { ...snapshot, hash: result.contentHash, writeId: result.document.lastWriteId }, revisionId: result.document.currentRevisionId,
-        retryRequired: sameProtection ? false : this.state.retryRequired, localRecoveryPending: sameProtection ? false : this.state.localRecoveryPending,
+      const patch: Partial<NoteState> = {
+        saved: { ...snapshot, hash: result.contentHash, writeId: result.document.lastWriteId },
+        revisionId: result.document.currentRevisionId,
+        retryRequired: sameProtection ? false : this.state.retryRequired,
+        localRecoveryPending: sameProtection ? false : this.state.localRecoveryPending,
         localRecoveryCanceled: sameProtection ? false : this.state.localRecoveryCanceled,
-        status: this.state.content === snapshot.content && this.state.title === snapshot.title ? "保存しました" : "変更の一部を保存しました" });
-      this.onConfirmed?.(snapshot, generation);
+        status: this.state.content === snapshot.content && this.state.title === snapshot.title ? "保存しました" : "変更の一部を保存しました",
+      };
+      return { patch, after: () => this.onConfirmed?.(snapshot, generation) };
     });
   }
-  private write(work: () => Promise<void>): Promise<boolean> {
+  private write(work: () => Promise<{ patch?: Partial<NoteState>; after?: () => void } | void>): Promise<boolean> {
     this.update({ saving: true, error: "", status: "" });
-    const flight = Promise.resolve().then(work).then(() => true).catch((error: unknown) => {
-      this.update({ retryRequired: true, outcomeUnknown: this.state.outcomeUnknown || error instanceof UnknownNoteWriteOutcome, error: error instanceof Error ? error.message : "保存できませんでした" }); return false;
-    }).finally(() => { this.flight = null; this.update({ saving: this.holds > 0 }); });
+    const flight = Promise.resolve().then(work).then((outcome) => {
+      this.flight = null;
+      this.update({ ...(outcome?.patch ?? {}), saving: this.holds > 0 });
+      outcome?.after?.();
+      return true;
+    }).catch((error: unknown) => {
+      this.flight = null;
+      this.update({
+        saving: this.holds > 0,
+        retryRequired: true,
+        outcomeUnknown: this.state.outcomeUnknown || error instanceof UnknownNoteWriteOutcome,
+        error: error instanceof Error ? error.message : "保存できませんでした",
+      });
+      return false;
+    });
     this.flight = flight;
     return flight;
   }

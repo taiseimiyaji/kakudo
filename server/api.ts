@@ -78,7 +78,7 @@ export function createApi(services: ApiServices = defaultServices) {
   api.notFound((c) => c.json({ error: "API route not found" }, 404));
   api.onError((error, c) => {
     if (error instanceof ZodError) return c.json({ error: "Invalid input", issues: error.issues.map((i) => ({ path: i.path, message: i.message })) }, 400);
-    if (error instanceof DomainError) return c.json({ error: error.message }, error.status);
+    if (error instanceof DomainError) return c.json({ error: error.message, ...(error.code ? { code: error.code } : {}) }, error.status);
     if (error instanceof SyntaxError) return c.json({ error: "Invalid JSON" }, 400);
     if (error instanceof HTTPException) return error.getResponse();
     logEvent("api_error", { requestId: c.get("requestId"), reason: errorKind(error) });

@@ -24,7 +24,11 @@ export async function openMapSwitcher(page: Page) {
   await switcher.waitFor({ state: "visible" });
   if (await switcher.getAttribute("open") === null) await switcher.locator(":scope > summary").click();
 }
-export async function openMapTool(page: Page, tool: "add-node" | "connections" | "settings" | "new-map") {
+export async function openMapTool(page: Page, tool: "add-node" | "settings" | "new-map") {
+  if (tool === "add-node") {
+    await page.getByLabel("新しい学習項目（必須）").waitFor({ state: "visible" });
+    return;
+  }
   if (tool === "new-map") {
     const switcher = page.locator(".map-switcher");
     if (await switcher.count()) {
@@ -34,11 +38,7 @@ export async function openMapTool(page: Page, tool: "add-node" | "connections" |
     }
     return;
   }
-  const button = tool === "add-node"
-    ? page.getByRole("button", { name: "+ 項目を追加", exact: true })
-    : tool === "connections"
-    ? page.getByRole("button", { name: /^接続 \(/ })
-    : page.getByRole("button", { name: "マップ設定", exact: true });
+  const button = page.getByRole("button", { name: "マップ設定", exact: true });
   await button.waitFor({ state: "visible" });
   if (await button.getAttribute("aria-expanded") !== "true") await button.click();
 }

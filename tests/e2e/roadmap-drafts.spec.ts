@@ -19,7 +19,6 @@ test("map drafts survive refreshes, failed saves and cancelled departures", asyn
     await objectives(page).fill("人間が定義した目標");
     await page.getByLabel("考えるための問い（任意・1行1項目）").fill("自分で考える問い");
     await page.getByLabel("学習状態").selectOption("LEARNING");
-    await page.getByLabel("X", { exact: true }).fill("123");
     await page.getByLabel("マップの説明（任意）").fill("編集中の説明");
     await card(page, "Second").click();
     expect(dialogs).toBe(1);
@@ -37,13 +36,12 @@ test("map drafts survive refreshes, failed saves and cancelled departures", asyn
     await expect(objectives(page)).toHaveValue("人間が定義した目標");
     await expect(page.getByLabel("マップの説明（任意）")).toHaveValue("編集中の説明");
 
-    // Dragging another node refreshes the map without discarding either form.
-    const box = await card(page, "Second").boundingBox();
-    await page.mouse.move(box!.x + box!.width / 2, box!.y + 20);
-    await page.mouse.down(); await page.mouse.move(box!.x + box!.width / 2 + 45, box!.y + 65, { steps: 10 }); await page.mouse.up();
+    // Adding a relation refreshes the map without discarding either form.
+    const relations = page.getByRole("region", { name: "トピックの関係" });
+    await relations.getByRole("button", { name: "+ 次のトピックを追加" }).click();
+    await relations.getByRole("button", { name: /Second/ }).click();
     await expect(page.locator(".map-layout")).toHaveAttribute("aria-busy", "false");
     await expect(objectives(page)).toHaveValue("人間が定義した目標");
-    await expect(page.getByLabel("X", { exact: true })).toHaveValue("123");
     await expect(page.getByLabel("マップの説明（任意）")).toHaveValue("編集中の説明");
 
     await page.route("**/api/nodes/*", async (route) => {
@@ -77,7 +75,6 @@ test("map drafts survive refreshes, failed saves and cancelled departures", asyn
     await openNodeAdvanced(page);
     await openMapTool(page, "settings");
     await expect(objectives(page)).toHaveValue("人間が定義した目標");
-    await expect(page.getByLabel("X", { exact: true })).toHaveValue("123");
     await expect(page.getByLabel("学習状態")).toHaveValue("LEARNING");
     await expect(page.getByLabel("考えるための問い（任意・1行1項目）")).toHaveValue("自分で考える問い");
     await expect(page.getByLabel("マップの説明（任意）")).toHaveValue("編集中の説明");

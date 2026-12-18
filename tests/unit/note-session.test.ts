@@ -192,3 +192,26 @@ it("redo during a canceled draft's in-flight explicit save keeps the newer write
   expect(persist).toHaveBeenCalledTimes(1);
   expect(session.getSnapshot()).toMatchObject({ content: "復元本文", saved: { content: initial.content }, localRecoveryPending: true, localRecoveryCanceled: false, retryRequired: true });
 });
+
+it("commits save completion atomically in a single notification without reverting newer edits", async () => {
+  const pending = deferred<NoteSaveResult>();
+  const persist = vi.fn().mockReturnValueOnce(pending.promise);
+  const session = new NoteSession(initial, persist);
+  session.edit({ content: "first draft" });
+  const saving = session.save();
+  await Promise.resolve();
+  session.edit({ content: "first draft + newer typing" });
+
+  const notifications: Array<{ saving: boolean; dirty: boolean; content: string }> = [];
+  const unsubscribe = session.subscribe(() => {
+    const snap = session.getSnapshot();
+    notifications.push({ saving: snap.saving, dirty: snap.dirty, content: snap.content });
+  });
+  pending.resolve(result("h1"));
+  expect(await saving).toBe(true);
+  unsubscribe();
+
+  expect(notifications).toEqual([
+    { saving: false, dirty: true, content: "first draft + newer typing" },
+  ]);
+});

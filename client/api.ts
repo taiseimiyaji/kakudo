@@ -31,6 +31,14 @@ export async function request<T = unknown>(path: string, method = "GET", data?: 
       const code = payload && typeof payload === "object" && "code" in payload ? payload.code : undefined;
       if (typeof code === "string" && uncertainCodes.some((error) => error.code === code)) throw new UnknownMutationOutcome();
     }
+    if (method === "POST" && /^\/edges(?:\?|$)/.test(path) && response.status === 400) {
+      let payload: unknown;
+      try { payload = await response.json(); } catch { /* Keep the safe HTTP fallback. */ }
+      const code = payload && typeof payload === "object" && "code" in payload ? payload.code : undefined;
+      if (code === "ROADMAP_EDGE_CYCLE") {
+        throw new Error("循環参照になるため、この前提・親子関係は追加できません。");
+      }
+    }
     if (method === "POST" && /^\/documents\/[^/?#]+\/reviews(?:\?|$)/.test(path)) {
       let payload: unknown;
       try { payload = await response.json(); } catch { /* Keep the safe HTTP fallback. */ }

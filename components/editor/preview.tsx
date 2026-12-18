@@ -1,3 +1,4 @@
+import { memo } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkFrontmatter from "remark-frontmatter";
@@ -39,6 +40,14 @@ function rehypeReadPositions() {
   };
 }
 
-export function MarkdownPreview({ content, label = "ノートのプレビュー", trackSourcePosition = false }: { content: string; label?: string; trackSourcePosition?: boolean }) {
-  return <article className="markdown-preview" aria-label={label}><Markdown remarkPlugins={[remarkGfm, remarkFrontmatter]} rehypePlugins={trackSourcePosition ? [rehypeSanitize, rehypeReadPositions] : [rehypeSanitize]} skipHtml components={{ img: ({ alt }) => <span>[画像: {alt}]</span>, a: ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a> }}>{content}</Markdown></article>;
-}
+const remarkPlugins = [remarkGfm, remarkFrontmatter];
+const readRehypePlugins = [rehypeSanitize, rehypeReadPositions];
+const previewRehypePlugins = [rehypeSanitize];
+const previewComponents = {
+  img: ({ alt }: { alt?: string }) => <span>[画像: {alt}]</span>,
+  a: ({ href, children }: { href?: string; children?: React.ReactNode }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>,
+};
+
+export const MarkdownPreview = memo(function MarkdownPreview({ content, label = "ノートのプレビュー", trackSourcePosition = false }: { content: string; label?: string; trackSourcePosition?: boolean }) {
+  return <article className="markdown-preview" aria-label={label}><Markdown remarkPlugins={remarkPlugins} rehypePlugins={trackSourcePosition ? readRehypePlugins : previewRehypePlugins} skipHtml components={previewComponents}>{content}</Markdown></article>;
+});

@@ -45,6 +45,21 @@ describe("roadmap REST and database constraints", () => {
     const { edge } = await (await api("/edges", "POST", connection)).json();
     expect(edge).toMatchObject({ sourceSide: "bottom", targetSide: "top" });
     expect((await api("/edges", "POST", connection)).status).toBe(409);
+    // Reject direct and transitive cycles on hierarchical edges while permitting RELATED links.
+    const reverseCycle = await api("/edges", "POST", { roadmapId: roadmap.id, sourceId: nodes[1].id, targetId: nodes[0].id, type: "PREREQUISITE" });
+    expect(reverseCycle.status).toBe(400);
+    expect(await reverseCycle.json()).toMatchObject({ code: "ROADMAP_EDGE_CYCLE" });
+    const stepTwo = await api("/edges", "POST", { roadmapId: roadmap.id, sourceId: nodes[1].id, targetId: nodes[2].id, type: "PARENT" });
+    expect(stepTwo.status).toBe(201);
+    const { edge: stepTwoEdge } = await stepTwo.json();
+    const transitiveCycle = await api("/edges", "POST", { roadmapId: roadmap.id, sourceId: nodes[2].id, targetId: nodes[0].id, type: "PREREQUISITE" });
+    expect(transitiveCycle.status).toBe(400);
+    expect(await transitiveCycle.json()).toMatchObject({ code: "ROADMAP_EDGE_CYCLE" });
+    const relatedReverse = await api("/edges", "POST", { roadmapId: roadmap.id, sourceId: nodes[2].id, targetId: nodes[0].id, type: "RELATED" });
+    expect(relatedReverse.status).toBe(201);
+    const { edge: relatedEdge } = await relatedReverse.json();
+    expect((await api(`/edges/${stepTwoEdge.id}`, "DELETE")).status).toBe(204);
+    expect((await api(`/edges/${relatedEdge.id}`, "DELETE")).status).toBe(204);
     expect((await api(`/edges/${edge.id}`, "PATCH", { sourceSide: "right" }, "another-workspace")).status).toBe(404);
     expect((await api(`/edges/${edge.id}`, "PATCH", { targetSide: "center" })).status).toBe(400);
     expect((await api(`/edges/${edge.id}`, "PATCH", { sourceId: nodes[2].id })).status).toBe(400);

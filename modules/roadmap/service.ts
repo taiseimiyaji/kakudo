@@ -1,4 +1,5 @@
 import { nodeStats } from "./stats";
+import { isHierarchicalEdge, wouldCreateHierarchicalCycle } from "./layout";
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
@@ -48,6 +49,12 @@ export function roadmapService(db: Database = getDatabase()) {
       const data = edgeInput.parse(input); await roadmap(data.roadmapId, workspaceId);
       const [source, target] = await Promise.all([node(data.sourceId, workspaceId), node(data.targetId, workspaceId)]);
       if (source.roadmapId !== data.roadmapId || target.roadmapId !== data.roadmapId) throw new DomainError("Nodes must belong to the same roadmap");
+      if (isHierarchicalEdge(data.type)) {
+        const existing = await db.select({ sourceId: roadmapEdges.sourceId, targetId: roadmapEdges.targetId, type: roadmapEdges.type }).from(roadmapEdges).where(eq(roadmapEdges.roadmapId, data.roadmapId));
+        if (wouldCreateHierarchicalCycle(existing, data.sourceId, data.targetId)) {
+          throw new DomainError("Circular prerequisite or parent relationship is not allowed", 400, "ROADMAP_EDGE_CYCLE");
+        }
+      }
       const [row] = await db.insert(roadmapEdges).values({ id: randomUUID(), ...data }).onConflictDoNothing().returning();
       if (!row) throw new DomainError("Connection already exists", 409); return row;
     },
