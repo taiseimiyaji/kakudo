@@ -1,141 +1,461 @@
-import { edgeLabelSlots } from "../../modules/roadmap/edge-labels";
-import { ParallelEdge, type ParallelFlowEdge } from "./parallel-edge";
-import { label } from "../../client/labels";
-import type { useFormDraft } from "../../client/hooks/use-form-draft";
-import { useState } from "react";
-import { ReactFlow, Background, Controls, Handle, Position, ConnectionMode, MarkerType, useNodesState, useEdgesState, type NodeProps, type Node } from "@xyflow/react";
+import { useEffect, useMemo, useRef } from "react";
+import {
+  Background,
+  ConnectionMode,
+  Controls,
+  Handle,
+  Position,
+  ReactFlow,
+  useReactFlow,
+  type Node,
+  type NodeProps,
+} from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { edgeTypes, edgeSides, type EdgeSide, type RoadmapEdge, type RoadmapDetail } from "../../shared/roadmap";
+import { label } from "../../client/labels";
+import { edgeLabelSlots } from "../../modules/roadmap/edge-labels";
+import {
+  computeAutoLayout,
+  computeNextStudyCandidates,
+  computeSelectionFocus,
+  type LayoutDirection,
+} from "../../modules/roadmap/layout";
+import { edgeSides, type EdgeSide, type RoadmapDetail, type RoadmapEdge } from "../../shared/roadmap";
+import { ParallelEdge, RoadmapEdgeDefs, type ParallelFlowEdge } from "./parallel-edge";
 
-const sideLabels: Record<EdgeSide, string> = { top: "上", right: "右", bottom: "下", left: "左" };
-const positions: Record<EdgeSide, Position> = { top: Position.Top, right: Position.Right, bottom: Position.Bottom, left: Position.Left };
-function SideOptions() { return edgeSides.map((side) => <option key={side} value={side}>{sideLabels[side]}</option>); }
+const handlePositions: Record<EdgeSide, Position> = {
+  top: Position.Top,
+  right: Position.Right,
+  bottom: Position.Bottom,
+  left: Position.Left,
+};
 
-type MapNode = Node<{ title: string; status: string; stats: RoadmapDetail["nodes"][number]["stats"] }, "learning">;
-function LearningCard({ data }: NodeProps<MapNode>) {
-  return <div className="learning-card" data-status={data.status}>
-    {edgeSides.map((side) => <Handle key={side} id={side} type="source" position={positions[side]} className="connection-handle" title={`${sideLabels[side]}の接続点`} aria-label={`${data.title}：${sideLabels[side]}の接続点`} />)}
-    <div className="learning-card-head">
-      <span className="node-status-pill" data-status={data.status}><span className="status-dot" aria-hidden="true" />{label(data.status)}</span>
-      {data.stats.openFindings > 0 && <span className="node-finding-badge">指摘 {data.stats.openFindings}</span>}
-    </div>
-    <strong>{data.title}</strong>
-    <div className="learning-card-meta">
-      <small>ノート {data.stats.documents} · 資料 {data.stats.sources}</small>
-      {data.stats.outdatedReviews > 0 && <small className="node-outdated-meta">更新前 {data.stats.outdatedReviews}</small>}
-    </div>
-  </div>;
+type FocusRole = "none" | "selected" | "upstream" | "downstream" | "related" | "dimmed";
+
+type LearningCardData = {
+  title: string;
+  status: RoadmapDetail["nodes"][number]["status"];
+  stats: RoadmapDetail["nodes"][number]["stats"];
+  nextCandidate: boolean;
+  focusRole: FocusRole;
+  recentlyChanged: boolean;
+};
+
+type IsolatedGroupData = {
+  label: string;
+  count: number;
+};
+
+type MapFlowNode = Node<LearningCardData, "learning"> | Node<IsolatedGroupData, "isolatedGroup">;
+
+const focusRoleLabels: Record<Exclude<FocusRole, "none" | "selected" | "dimmed">, string> = {
+  upstream: "前提",
+  downstream: "後続",
+  related: "関連",
+};
+
+function edgeShortLabel(type: RoadmapEdge["type"], direction: LayoutDirection): string {
+  if (type === "PREREQUISITE") return direction === "TB" ? "前提 ↓ 次" : "前提 → 次";
+  if (type === "PARENT") return direction === "TB" ? "親 ↓ 子" : "親 → 子";
+  return "関連";
 }
-const nodeTypes = { learning: LearningCard };
-const edgeRenderers = { parallel: ParallelEdge };
-export function MapCanvas({ detail, selected, onSelect, onMove, onConnect, onDeleteEdge, onUpdateEdge, selectedEdgeId, onSelectEdge, edgeDraft, busy, showConnections = false, onCloseConnections }: {
-  detail: RoadmapDetail; selected?: string; busy: boolean; onSelect: (id: string | undefined) => void;
-  onMove: (id: string, x: number, y: number) => Promise<void>;
-  onConnect: (source: string, target: string, type: typeof edgeTypes[number], sourceSide: EdgeSide, targetSide: EdgeSide) => Promise<void>;
-  onDeleteEdge: (id: string) => Promise<void>;
-  onUpdateEdge: (id: string, sourceSide: EdgeSide, targetSide: EdgeSide) => Promise<boolean>;
-  edgeDraft: ReturnType<typeof useFormDraft<{ sourceSide: EdgeSide; targetSide: EdgeSide }>>;
-  selectedEdgeId?: string; onSelectEdge: (id: string | undefined) => boolean;
-  showConnections?: boolean; onCloseConnections?: () => void;
-}) {
-  const [type, setType] = useState<typeof edgeTypes[number]>("PREREQUISITE");
-  const mapNodes = (detail: RoadmapDetail): MapNode[] => detail.nodes.map((n) => ({ id: n.id, type: "learning", data: { title: n.title, status: n.status, stats: n.stats }, position: { x: n.positionX, y: n.positionY } }));
-  const mapEdges = (detail: RoadmapDetail): ParallelFlowEdge[] => {
-    const slots = edgeLabelSlots(detail.edges); const titles = new Map(detail.nodes.map((node) => [node.id, node.title]));
-    return detail.edges.map((edge) => {
-      const slot = slots.get(edge.id)!; const relation = label(edge.type); const route = `${titles.get(edge.sourceId)} → ${titles.get(edge.targetId)}`;
-      return { id: edge.id, source: edge.sourceId, target: edge.targetId, sourceHandle: edge.sourceSide, targetHandle: edge.targetSide,
-        type: slot.count > 1 ? "parallel" : "default", className: slot.count > 1 ? "parallel-connection" : undefined,
-        label: relation, data: { ...slot, route, relation, busy, select: onSelectEdge }, ariaLabel: `${route}（${relation}）`,
-        markerEnd: edge.type === "RELATED" ? undefined : { type: MarkerType.ArrowClosed }, style: edge.type === "RELATED" ? { strokeDasharray: "5 5" } : {} };
-    });
-  };
-  const [nodes, setNodes, onNodesChange] = useNodesState<MapNode>(mapNodes(detail));
-  const [edges, setEdges, onEdgesChange] = useEdgesState(mapEdges(detail));
-  const [previousDetail, setPreviousDetail] = useState(detail);
-  // Reconcile server data without replacing the React Flow instance or its viewport.
-  if (previousDetail !== detail) {
-    setPreviousDetail(detail);
-    setNodes(mapNodes(detail).map((node) => {
-      const old = nodes.find((current) => current.id === node.id);
-      return { ...old, ...node, position: old?.dragging ? old.position : node.position };
-    }));
-    setEdges(mapEdges(detail).map((edge) => ({ ...edges.find((old) => old.id === edge.id), ...edge })));
-  }
-  const selectedEdge = detail.edges.find((edge) => edge.id === selectedEdgeId);
-  return <>
-    {showConnections && <section className="map-drawer-panel" aria-label="接続の追加と管理">
-      <div className="map-drawer-header">
-        <h2>接続を追加・管理 ({detail.edges.length})</h2>
-        {onCloseConnections && <button type="button" className="secondary compact-btn" onClick={onCloseConnections}>閉じる</button>}
+
+function LearningCard({ data }: NodeProps<Node<LearningCardData, "learning">>) {
+  const showRole = data.focusRole === "upstream" || data.focusRole === "downstream" || data.focusRole === "related";
+  return (
+    <div
+      className={`learning-card${data.recentlyChanged ? " is-newly-highlighted" : ""}`}
+      data-status={data.status}
+      data-next-candidate={data.nextCandidate ? "true" : undefined}
+      data-focus-role={data.focusRole}
+    >
+      {edgeSides.map((side) => (
+        <Handle
+          key={side}
+          id={side}
+          type="source"
+          position={handlePositions[side]}
+          isConnectable={false}
+          className="auto-handle"
+          tabIndex={-1}
+          aria-hidden="true"
+        />
+      ))}
+      <div className="learning-card-head">
+        <span className="node-status-pill" data-status={data.status}>
+          <span className="status-dot" aria-hidden="true" />
+          {label(data.status)}
+        </span>
+        <span className="learning-card-badges">
+          {showRole && (
+            <span className={`node-role-pill node-role-${data.focusRole}`}>
+              {focusRoleLabels[data.focusRole as Exclude<FocusRole, "none" | "selected" | "dimmed">]}
+            </span>
+          )}
+          {!showRole && data.nextCandidate && <span className="node-next-pill">次の候補</span>}
+          {data.stats.openFindings > 0 && <span className="node-finding-badge">指摘 {data.stats.openFindings}</span>}
+        </span>
       </div>
-      <form className="edge-form" onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget); void onConnect(String(data.get("source")), String(data.get("target")), type, data.get("sourceSide") as EdgeSide, data.get("targetSide") as EdgeSide); }}>
-        <div className="connection-end"><label>接続元<select name="source" required>{detail.nodes.map((n) => <option key={n.id} value={n.id}>{n.title}</option>)}</select></label><label>出口<select name="sourceSide" defaultValue="bottom"><SideOptions /></select></label></div>
-        <div className="connection-end"><label>接続先<select name="target" required>{detail.nodes.map((n) => <option key={n.id} value={n.id}>{n.title}</option>)}</select></label><label>入口<select name="targetSide" defaultValue="top"><SideOptions /></select></label></div>
-        <label>関係<select value={type} onChange={(e) => setType(e.target.value as typeof type)}>{edgeTypes.map((v) => <option key={v} value={v}>{label(v)}</option>)}</select></label>
-        <button disabled={busy || nodes.length < 2}>接続を追加</button>
-      </form>
-      {detail.edges.length > 0 && <details className="edge-list-details" open><summary>接続一覧 ({detail.edges.length})</summary>{detail.edges.map((e) => <div className="edge-row" key={e.id}><span>{detail.nodes.find((n) => n.id === e.sourceId)?.title} → {detail.nodes.find((n) => n.id === e.targetId)?.title} ({label(e.type)})</span><span className="edge-row-actions"><button type="button" className="secondary compact-btn" disabled={busy} onClick={() => onSelectEdge(e.id)}>接続位置を変更</button><button type="button" className="danger compact-btn" disabled={busy} onClick={() => { void onDeleteEdge(e.id); }}>接続を削除</button></span></div>)}</details>}
-    </section>}
-    {selectedEdge && <EdgePositionEditor key={selectedEdge.id} edge={selectedEdge} draft={edgeDraft} detail={detail} busy={busy} onSave={onUpdateEdge} onClose={() => onSelectEdge(undefined)} />}
-    <div className="flow-canvas" aria-label="学習マップ" onKeyDownCapture={(event) => {
-      const target = event.target;
-      if (!(target instanceof HTMLElement) || !target.classList.contains("react-flow__node") || !["Enter", " ", "Escape"].includes(event.key)) return;
-      // The parent owns node/details selection and confirms before changing it.
-      event.preventDefault(); event.stopPropagation();
-      if (!busy) onSelect(event.key === "Escape" ? undefined : target.dataset.id);
-    }}>
-      <ReactFlow nodes={nodes.map((n) => ({ ...n, selected: n.id === selected }))} edges={edges.map((e) => ({ ...e, data: e.data ? { ...e.data, busy, select: onSelectEdge } : undefined, selected: e.id === selectedEdgeId }))} edgeTypes={edgeRenderers} onEdgesChange={(changes) => {
-        const selection = changes.find((change) => change.type === "select" && change.selected)
-          ?? changes.find((change) => change.type === "select" && change.id === selectedEdgeId && !change.selected);
-        if (selection?.type === "select" && !onSelectEdge(selection.selected ? selection.id : undefined)) {
-          onEdgesChange(changes.filter((change) => change.type !== "select")); return;
-        }
-        onEdgesChange(changes);
-      }}
-        ariaLabelConfig={{
-          "controls.ariaLabel": "マップの表示操作", "controls.zoomIn.ariaLabel": "拡大", "controls.zoomOut.ariaLabel": "縮小",
-          "controls.fitView.ariaLabel": "全体を表示", "controls.interactive.ariaLabel": "操作を切り替え",
-          "node.a11yDescription.default": "Enterで項目を選択し、矢印キーで移動できます。Escapeで選択を解除します。",
-          "node.a11yDescription.keyboardDisabled": "Enterで項目を選択できます。Escapeで選択を解除します。",
-          "node.a11yDescription.ariaLiveMessage": ({ x, y }) => `項目を移動しました。横位置 ${x}、縦位置 ${y}`,
-          "edge.a11yDescription.default": "Enterで接続を選択できます。Escapeで選択を解除します。",
-          "handle.ariaLabel": "接続点",
-        }} connectionMode={ConnectionMode.Loose} isValidConnection={(c) => c.source !== c.target} nodeTypes={nodeTypes} onNodesChange={(changes) => {
-          onNodesChange(changes);
-          // React Flow emits dragging:false for both arrow keys and completed drags.
-          for (const change of changes) {
-            if (change.type !== "position" || change.dragging !== false || !change.position || busy) continue;
-            const stored = detail.nodes.find((node) => node.id === change.id);
-            if (stored && (stored.positionX !== change.position.x || stored.positionY !== change.position.y)) void onMove(change.id, change.position.x, change.position.y);
-          }
-        }} nodesDraggable={!busy} nodesConnectable={!busy} deleteKeyCode={null}
-        onNodeClick={(_e, n) => onSelect(n.id)}
-        onConnect={(c) => { if (c.source && c.target) void onConnect(c.source, c.target, type, c.sourceHandle as EdgeSide, c.targetHandle as EdgeSide); }} fitView minZoom={0.2} maxZoom={2}>
-        <Background color="#cbd5e1" gap={20} size={1.25} /><Controls />
-      </ReactFlow>
-      <p className="canvas-hint">項目をクリックで詳細・ノートを開く · 四辺の丸からドラッグで接続</p>
+      <strong title={data.title}>{data.title}</strong>
+      <div className="learning-card-meta">
+        <small>
+          ノート {data.stats.documents} · 資料 {data.stats.sources}
+        </small>
+        {data.stats.outdatedReviews > 0 && <small className="node-outdated-meta">更新前 {data.stats.outdatedReviews}</small>}
+      </div>
     </div>
-  </>;
+  );
 }
 
-function EdgePositionEditor({ edge, detail, draft, busy, onSave, onClose }: {
-  edge: RoadmapEdge; detail: RoadmapDetail; busy: boolean;
-  draft: ReturnType<typeof useFormDraft<{ sourceSide: EdgeSide; targetSide: EdgeSide }>>;
-  onSave: (id: string, sourceSide: EdgeSide, targetSide: EdgeSide) => Promise<boolean>; onClose: () => void;
-}) {
-  const [status, setStatus] = useState("");
-  return <form className="edge-position-editor" aria-label="接続位置の編集" onSubmit={(event) => {
-    event.preventDefault(); setStatus("保存中…");
-    void onSave(edge.id, draft.values.sourceSide, draft.values.targetSide).then((saved) => setStatus(saved ? "保存しました" : "保存に失敗しました。入力を保持しています。再試行してください。"));
-  }}>
-    <div className="edge-position-heading"><h2>接続位置を変更</h2><button type="button" className="secondary compact-btn" disabled={busy} onClick={onClose}>閉じる</button></div>
-    <p>{detail.nodes.find((node) => node.id === edge.sourceId)?.title} → {detail.nodes.find((node) => node.id === edge.targetId)?.title}（{label(edge.type)}）</p>
-    <p role="status">{status || (draft.dirty ? "未保存の変更" : "保存済み")}</p>
-    <div className="edge-position-fields">
-      <label>出口の位置<select name="sourceSide" value={draft.values.sourceSide} disabled={busy} onChange={(e) => { draft.change("sourceSide", e.target.value); setStatus(""); }}><SideOptions /></select></label>
-      <label>入口の位置<select name="targetSide" value={draft.values.targetSide} disabled={busy} onChange={(e) => { draft.change("targetSide", e.target.value); setStatus(""); }}><SideOptions /></select></label>
-      <button disabled={busy}>接続位置を保存</button>
+function IsolatedGroupFrame({ data }: NodeProps<Node<IsolatedGroupData, "isolatedGroup">>) {
+  return (
+    <div className="isolated-area-frame" aria-label={data.label}>
+      <span className="isolated-area-label">
+        {data.label}（{data.count}）
+      </span>
     </div>
-  </form>;
+  );
+}
+
+const nodeTypes = {
+  learning: LearningCard,
+  isolatedGroup: IsolatedGroupFrame,
+};
+
+const edgeRenderers = {
+  roadmap: ParallelEdge,
+};
+
+function ViewportSync({
+  direction,
+  fitTrigger,
+  focusRequest,
+}: {
+  direction: LayoutDirection;
+  fitTrigger: number;
+  focusRequest: { id: string; seq: number } | null;
+}) {
+  const { fitView, getNode } = useReactFlow();
+  const prevDirection = useRef(direction);
+  const prevFitTrigger = useRef(fitTrigger);
+  const prevFocusSeq = useRef(focusRequest?.seq ?? 0);
+
+  useEffect(() => {
+    if (prevDirection.current === direction) return;
+    prevDirection.current = direction;
+    const frame = requestAnimationFrame(() => {
+      void fitView({ padding: 0.18, maxZoom: 1, duration: 220 });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [direction, fitView]);
+
+  useEffect(() => {
+    if (prevFitTrigger.current === fitTrigger) return;
+    prevFitTrigger.current = fitTrigger;
+    const frame = requestAnimationFrame(() => {
+      void fitView({ padding: 0.18, maxZoom: 1, duration: 220 });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [fitTrigger, fitView]);
+
+  useEffect(() => {
+    if (!focusRequest || focusRequest.seq === prevFocusSeq.current) return;
+    prevFocusSeq.current = focusRequest.seq;
+    const frame = requestAnimationFrame(() => {
+      const target = getNode(focusRequest.id);
+      if (target) {
+        void fitView({ nodes: [{ id: focusRequest.id }], padding: 0.9, maxZoom: 1, duration: 240 });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusRequest, fitView, getNode]);
+
+  return null;
+}
+
+export function MapCanvas({
+  detail,
+  direction,
+  selected,
+  highlightedNodeId,
+  busy,
+  fitTrigger,
+  focusRequest,
+  onSelect,
+  onFocusSelected,
+  onRequestFirstTopic,
+}: {
+  detail: RoadmapDetail;
+  direction: LayoutDirection;
+  selected?: string;
+  highlightedNodeId?: string;
+  busy: boolean;
+  fitTrigger: number;
+  focusRequest: { id: string; seq: number } | null;
+  onSelect: (id: string | undefined) => void;
+  onFocusSelected: (id: string) => void;
+  onRequestFirstTopic: () => void;
+}) {
+  const layout = useMemo(
+    () => computeAutoLayout(detail.nodes, detail.edges, direction),
+    [detail.nodes, detail.edges, direction],
+  );
+  const nextCandidates = useMemo(
+    () => computeNextStudyCandidates(detail.nodes, detail.edges),
+    [detail.nodes, detail.edges],
+  );
+  const focus = useMemo(
+    () => computeSelectionFocus(selected, detail.nodes, detail.edges),
+    [selected, detail.nodes, detail.edges],
+  );
+
+  const nodes = useMemo<MapFlowNode[]>(() => {
+    const items: MapFlowNode[] = [];
+    if (layout.isolatedArea) {
+      items.push({
+        id: "__isolated-area__",
+        type: "isolatedGroup",
+        position: { x: layout.isolatedArea.x, y: layout.isolatedArea.y },
+        data: { label: "未整理・独立トピック", count: layout.isolatedArea.nodeIds.length },
+        style: { width: layout.isolatedArea.width, height: layout.isolatedArea.height, pointerEvents: "none" },
+        draggable: false,
+        selectable: false,
+        focusable: false,
+        connectable: false,
+        zIndex: -1,
+      });
+    }
+
+    for (const node of detail.nodes) {
+      const pos = layout.nodes.get(node.id);
+      if (!pos) continue;
+      let focusRole: FocusRole = "none";
+      if (focus) {
+        if (node.id === focus.selectedId) focusRole = "selected";
+        else if (focus.upstreamIds.has(node.id)) focusRole = "upstream";
+        else if (focus.downstreamIds.has(node.id)) focusRole = "downstream";
+        else if (focus.relatedIds.has(node.id)) focusRole = "related";
+        else focusRole = "dimmed";
+      }
+
+      items.push({
+        id: node.id,
+        type: "learning",
+        position: { x: pos.x, y: pos.y },
+        selected: node.id === selected,
+        draggable: false,
+        connectable: false,
+        data: {
+          title: node.title,
+          status: node.status,
+          stats: node.stats,
+          nextCandidate: nextCandidates.has(node.id),
+          focusRole,
+          recentlyChanged: node.id === highlightedNodeId,
+        },
+      });
+    }
+    return items;
+  }, [detail.nodes, focus, highlightedNodeId, layout, nextCandidates, selected]);
+
+  const edges = useMemo<ParallelFlowEdge[]>(() => {
+    const slots = edgeLabelSlots(detail.edges);
+    const titles = new Map(detail.nodes.map((node) => [node.id, node.title]));
+    return detail.edges.map((edge) => {
+      const routed = layout.edges.get(edge.id);
+      const slot = slots.get(edge.id)!;
+      const relation = label(edge.type);
+      const shortLabel = edgeShortLabel(edge.type, direction);
+      const isRelated = edge.type === "RELATED";
+      const sourceTitle = titles.get(edge.sourceId) ?? "";
+      const targetTitle = titles.get(edge.targetId) ?? "";
+      const route = isRelated ? `${sourceTitle} ↔ ${targetTitle}` : `${sourceTitle} → ${targetTitle}`;
+      const highlighted = focus ? focus.highlightedEdgeIds.has(edge.id) : false;
+      const dimmed = focus ? !highlighted : false;
+
+      const stroke =
+        edge.type === "PREREQUISITE"
+          ? highlighted
+            ? "#0284c7"
+            : dimmed
+            ? "#cbd5e1"
+            : "#334155"
+          : edge.type === "PARENT"
+          ? highlighted
+            ? "#4f46e5"
+            : dimmed
+            ? "#c7d2fe"
+            : "#6366f1"
+          : highlighted
+          ? "#0f766e"
+          : dimmed
+          ? "#99f6e4"
+          : "#0d9488";
+
+      const strokeWidth = highlighted ? 2.8 : edge.type === "PREREQUISITE" ? 2.2 : edge.type === "PARENT" ? 2 : 1.9;
+      const opacity = dimmed ? 0.22 : isRelated && !highlighted ? 0.8 : 1;
+
+      const classNames = [
+        slot.count > 1 ? "parallel-connection" : "",
+        isRelated ? "edge-related" : edge.type === "PARENT" ? "edge-parent" : "edge-prerequisite",
+        highlighted ? "edge-highlighted" : "",
+        dimmed ? "edge-dimmed" : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+
+      return {
+        id: edge.id,
+        source: edge.sourceId,
+        target: edge.targetId,
+        sourceHandle: routed?.sourceSide ?? (direction === "LR" ? "right" : "bottom"),
+        targetHandle: routed?.targetSide ?? (direction === "LR" ? "left" : "top"),
+        type: "roadmap",
+        className: classNames || undefined,
+        data: {
+          ...slot,
+          edgeType: edge.type,
+          route,
+          relation,
+          shortLabel,
+          highlighted,
+          dimmed,
+          arcOffset: routed?.arcOffset,
+        },
+        ariaLabel: `${route}（${relation}）`,
+        selectable: false,
+        focusable: false,
+        zIndex: highlighted ? 10 : isRelated ? 1 : 3,
+        style: {
+          stroke,
+          strokeWidth,
+          opacity,
+          ...(isRelated ? { strokeDasharray: "6 5", strokeLinecap: "round" } : {}),
+        },
+      };
+    });
+  }, [detail.edges, detail.nodes, direction, focus, layout.edges]);
+
+  const selectedNode = selected ? detail.nodes.find((node) => node.id === selected) : undefined;
+
+  return (
+    <div
+      className="flow-canvas"
+      data-layout-direction={direction}
+      aria-label="学習マップ"
+      onKeyDownCapture={(event) => {
+        const target = event.target;
+        if (!(target instanceof HTMLElement) || !target.classList.contains("react-flow__node")) return;
+        if (!["Enter", " ", "Escape"].includes(event.key)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!busy) onSelect(event.key === "Escape" ? undefined : target.dataset.id);
+      }}
+    >
+      <RoadmapEdgeDefs />
+
+      {focus && selectedNode && (
+        <div className="canvas-focus-bar" role="status" aria-live="polite">
+          <span className="canvas-focus-summary">
+            <strong>{selectedNode.title}</strong>
+            <span className="canvas-focus-counts">
+              前提 {focus.upstreamIds.size} · 後続 {focus.downstreamIds.size} · 関連 {focus.relatedIds.size}
+            </span>
+          </span>
+          <span className="canvas-focus-actions">
+            <button type="button" className="secondary compact-btn" onClick={() => onFocusSelected(selectedNode.id)}>
+              選択中を表示
+            </button>
+            <button type="button" className="secondary compact-btn" disabled={busy} onClick={() => onSelect(undefined)}>
+              選択解除
+            </button>
+          </span>
+        </div>
+      )}
+
+      {detail.nodes.length === 0 && (
+        <div className="canvas-empty-overlay">
+          <div className="canvas-empty-card">
+            <h2>最初のトピックを追加して学習マップを作る</h2>
+            <p>
+              上の入力欄にトピック名を入れて Enter を押すだけで登録できます。前提や関連をつなぐと、配置は自動で整列されます。
+            </p>
+            <button type="button" onClick={onRequestFirstTopic}>
+              最初のトピックを入力する
+            </button>
+          </div>
+        </div>
+      )}
+
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={nodeTypes}
+        edgeTypes={edgeRenderers}
+        connectionMode={ConnectionMode.Loose}
+        nodesDraggable={false}
+        nodesConnectable={false}
+        edgesFocusable={false}
+        elementsSelectable={true}
+        deleteKeyCode={null}
+        onNodeClick={(_event, clicked) => {
+          if (clicked.type === "learning") onSelect(clicked.id);
+        }}
+        onPaneClick={() => {
+          if (selected) onSelect(undefined);
+        }}
+        fitView
+        fitViewOptions={{ padding: 0.18, maxZoom: 1 }}
+        minZoom={0.2}
+        maxZoom={2}
+        ariaLabelConfig={{
+          "controls.ariaLabel": "マップの表示操作",
+          "controls.zoomIn.ariaLabel": "拡大",
+          "controls.zoomOut.ariaLabel": "縮小",
+          "controls.fitView.ariaLabel": "全体を表示",
+          "controls.interactive.ariaLabel": "操作を切り替え",
+          "node.a11yDescription.default": "Enterで項目を選択できます。Escapeで選択を解除します。",
+          "node.a11yDescription.keyboardDisabled": "Enterで項目を選択できます。Escapeで選択を解除します。",
+          "edge.a11yDescription.default": "トピック間の関係を示しています。",
+          "handle.ariaLabel": "自動接続点",
+        }}
+      >
+        <Background color="#cbd5e1" gap={20} size={1.25} />
+        <Controls showInteractive={false} />
+        <ViewportSync direction={direction} fitTrigger={fitTrigger} focusRequest={focusRequest} />
+      </ReactFlow>
+
+      <div className="canvas-footer-strip">
+        <div className="canvas-edge-legend" role="group" aria-label="関係の凡例">
+          <span className="edge-legend-item">
+            <svg width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+              <line x1="1" y1="6" x2="18" y2="6" stroke="#334155" strokeWidth="2.2" />
+              <path d="M 15 1.5 L 25 6 L 15 10.5 L 17.5 6 Z" fill="#334155" />
+            </svg>
+            <span>前提 → 次</span>
+          </span>
+          <span className="edge-legend-item">
+            <svg width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+              <line x1="1" y1="6" x2="16" y2="6" stroke="#6366f1" strokeWidth="2" />
+              <path d="M 15 2 L 24 6 L 15 10 Z" fill="#ffffff" stroke="#6366f1" strokeWidth="1.8" strokeLinejoin="round" />
+            </svg>
+            <span>親 → 子</span>
+          </span>
+          <span className="edge-legend-item">
+            <svg width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+              <line x1="5" y1="6" x2="21" y2="6" stroke="#0d9488" strokeWidth="2" strokeDasharray="4 3" />
+              <circle cx="4" cy="6" r="2.6" fill="#ffffff" stroke="#0d9488" strokeWidth="1.8" />
+              <circle cx="22" cy="6" r="2.6" fill="#ffffff" stroke="#0d9488" strokeWidth="1.8" />
+            </svg>
+            <span>関連</span>
+          </span>
+        </div>
+        {nextCandidates.size > 0 && (
+          <span className="canvas-legend" aria-label="次の学習候補の件数">
+            <span className="legend-dot" aria-hidden="true" />
+            次の候補 {nextCandidates.size}件
+          </span>
+        )}
+      </div>
+    </div>
+  );
 }

@@ -1,7 +1,7 @@
 /** Japanese presentation labels. API values and saved learning content stay unchanged. */
 const labels: Record<string, string> = {
   NOT_STARTED: "未着手", LEARNING: "学習中", REVIEWING: "確認中", LEARNED: "学習済み",
-  PREREQUISITE: "先に学ぶ", PARENT: "親子関係", RELATED: "関連",
+  PREREQUISITE: "前提 → 次", PARENT: "親 → 子", RELATED: "関連",
   WEB: "Webページ", OFFICIAL_DOC: "公式ドキュメント", RFC: "RFC（技術仕様）", PAPER: "論文", OTHER: "その他",
   FULL: "全体を確認", FACT_CHECK: "事実を確認", SOURCE: "出典", LOGIC: "論理", COVERAGE: "学習目標",
   QUEUED: "順番待ち", RUNNING: "確認中", COMPLETED: "完了", FAILED: "失敗", STARTING: "準備中", INTERRUPTED: "中断",
